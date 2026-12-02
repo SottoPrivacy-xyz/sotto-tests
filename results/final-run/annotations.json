@@ -1,0 +1,110 @@
+[
+ {
+  "path": "node",
+  "hash": "0xf9b9631f26e7de724b06ef53c9c12abcf5cd5117f7cc173f0b9e05955803df61",
+  "status": "FAIL",
+  "note": "bug B: sold 1,650 of a 634,342 position (kept quick sell from before the buy)"
+ },
+ {
+  "path": "node",
+  "hash": "0xa23b50d7d22662d5348d1aedfe54caadcf9fa1aa4f62477ca144bb5cff169a9d",
+  "status": "FAIL",
+  "note": "bug E: sold 632,000 of 1,263,680 (old proof used while the new position was re-proved)"
+ },
+ {
+  "path": "node",
+  "hash": "0x4610b639c138364291b24bccdd63baab1e88fb91a0811f6a432445cabe364b5f",
+  "status": "FAIL",
+  "note": "bug E: sold 629,000 of 1,262,666"
+ },
+ {
+  "path": "node",
+  "hash": "0x721e51f6ba364aa6476d9f735a1a965c156afc9ec2684a28882ad4645f91858c",
+  "status": "FAIL",
+  "note": "bug E: sold 630,000 of 1,265,460"
+ },
+ {
+  "path": "node",
+  "hash": "0xa0dc3ad8f5de5df16b03f70551a0c108d13cab8b0ff5405cfc6303cd6f755765",
+  "status": "FAIL",
+  "note": "bug E: sold 633,000 of 1,266,433"
+ },
+ {
+  "path": "site",
+  "hash": "0x12c001ccd036dcae742d4eaa86c04608230aa3a8367dfe62f00c38f423cf1cca",
+  "status": "FAIL",
+  "note": "bug D: 'sell all' through a ticket sold 1,300 of ~633,000 (ticket proved for the older position)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:17:20.961Z",
+  "status": "FAIL",
+  "note": "bug A: false 'stale indexer' during the sync (a leaf landed between two reads)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:26:03.625Z",
+  "status": "FAIL",
+  "note": "consequence of bug B/E: the unsold rest had been recorded as a rounding leftover"
+ },
+ {
+  "path": "site",
+  "at": "2026-12-02T01:06:50.448Z",
+  "status": "FAIL",
+  "note": "bug C: price check refused after a transient RPC failure (next click passed)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:08:15.853Z",
+  "status": "SKIP",
+  "note": "test funding: account had 0.0136 WHYPE private, 0.01 + 0.005 fee needed (correct refusal)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:08:25.059Z",
+  "status": "SKIP",
+  "note": "test funding (correct refusal)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:36:30.407Z",
+  "status": "SKIP",
+  "note": "test funding (correct refusal)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:44:39.424Z",
+  "status": "SKIP",
+  "note": "test funding (correct refusal)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:39:45.383Z",
+  "status": "SKIP",
+  "note": "no private WHYPE gas note left for the fee; the wallet refuses to reveal the token by paying in it (by design)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:42:28.251Z",
+  "status": "SKIP",
+  "note": "same: no WHYPE gas note (by design)"
+ },
+ {
+  "path": "node",
+  "at": "2026-12-02T00:46:50.040Z",
+  "status": "SKIP",
+  "note": "same: no WHYPE gas note (by design)"
+ },
+ {
+  "path": "extension",
+  "at": "2026-12-02T00:16:25.444Z",
+  "status": "SKIP",
+  "note": "test driver: token picker selector matched 'Select token', nothing was clicked"
+ },
+ {
+  "path": "extension",
+  "at": "2026-12-02T01:01:09.258Z",
+  "status": "SKIP",
+  "note": "test funding (correct refusal)"
+ }
+]

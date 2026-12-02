@@ -1,0 +1,11 @@
+[package]
+name = "p2ref"
+type = "bin"
+authors = ["Sotto"]
+compiler_version = ">=1.0.0"
+
+# Test helper, never deployed or proved: runs the vault circuit's own Poseidon2 sponge (same vendored library, same
+# calls) on batches of inputs, for the Poseidon2 differential vectors (packages/client/scripts/poseidon2-vectors.ts).
+
+[dependencies]
+poseidon = { path = "../lib/poseidon" }

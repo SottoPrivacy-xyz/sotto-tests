@@ -1,0 +1,149 @@
+{
+ "queue": {
+  "fast": 0,
+  "normal": 0
+ },
+ "kinds": {
+  "transfer": {
+   "n": 110,
+   "receivedToSentMs": {
+    "p50": 276,
+    "p95": 1074
+   },
+   "sentToIncludedMs": {
+    "p50": 85,
+    "p95": 168
+   },
+   "receivedToIncludedMs": {
+    "p50": 363,
+    "p95": 1121
+   },
+   "checkMs": {
+    "p50": 4,
+    "p95": 25
+   },
+   "simMs": {
+    "p50": 111,
+    "p95": 322
+   },
+   "sendMs": {
+    "p50": 154,
+    "p95": 389
+   },
+   "includeMs": {
+    "p50": 85,
+    "p95": 168
+   },
+   "totalMs": {
+    "p50": 363,
+    "p95": 1121
+   }
+  },
+  "swap": {
+   "n": 29,
+   "receivedToSentMs": {
+    "p50": 339,
+    "p95": 528
+   },
+   "sentToIncludedMs": {
+    "p50": 86,
+    "p95": 180
+   },
+   "receivedToIncludedMs": {
+    "p50": 440,
+    "p95": 613
+   },
+   "checkMs": {
+    "p50": 31,
+    "p95": 54
+   },
+   "simMs": {
+    "p50": 146,
+    "p95": 323
+   },
+   "sendMs": {
+    "p50": 172,
+    "p95": 251
+   },
+   "includeMs": {
+    "p50": 86,
+    "p95": 180
+   },
+   "totalMs": {
+    "p50": 440,
+    "p95": 613
+   }
+  },
+  "withdraw": {
+   "n": 10,
+   "receivedToSentMs": {
+    "p50": 318,
+    "p95": 441
+   },
+   "sentToIncludedMs": {
+    "p50": 84,
+    "p95": 98
+   },
+   "receivedToIncludedMs": {
+    "p50": 396,
+    "p95": 481
+   },
+   "checkMs": {
+    "p50": 47,
+    "p95": 69
+   },
+   "simMs": {
+    "p50": 119,
+    "p95": 132
+   },
+   "sendMs": {
+    "p50": 141,
+    "p95": 266
+   },
+   "includeMs": {
+    "p50": 84,
+    "p95": 98
+   },
+   "totalMs": {
+    "p50": 396,
+    "p95": 481
+   }
+  },
+  "ticket": {
+   "n": 4,
+   "receivedToSentMs": {
+    "p50": 346,
+    "p95": 380
+   },
+   "sentToIncludedMs": {
+    "p50": 94,
+    "p95": 98
+   },
+   "receivedToIncludedMs": {
+    "p50": 433,
+    "p95": 474
+   },
+   "checkMs": {
+    "p50": 18,
+    "p95": 65
+   },
+   "simMs": {
+    "p50": 189,
+    "p95": 202
+   },
+   "sendMs": {
+    "p50": 153,
+    "p95": 163
+   },
+   "includeMs": {
+    "p50": 94,
+    "p95": 98
+   },
+   "totalMs": {
+    "p50": 433,
+    "p95": 474
+   }
+  }
+ },
+ "reverted": 0
+}

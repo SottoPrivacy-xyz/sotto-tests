@@ -1,0 +1,69 @@
+{
+ "queue": {
+  "fast": 0,
+  "normal": 0
+ },
+ "kinds": {
+  "transfer": {
+   "n": 23,
+   "receivedToSentMs": {
+    "p50": 313,
+    "p95": 413
+   },
+   "sentToIncludedMs": {
+    "p50": 121,
+    "p95": 1111
+   },
+   "receivedToIncludedMs": {
+    "p50": 1317,
+    "p95": 1456
+   }
+  },
+  "swap": {
+   "n": 33,
+   "receivedToSentMs": {
+    "p50": 405,
+    "p95": 1535
+   },
+   "sentToIncludedMs": {
+    "p50": 1036,
+    "p95": 1115
+   },
+   "receivedToIncludedMs": {
+    "p50": 1450,
+    "p95": 2506
+   }
+  },
+  "ticket": {
+   "n": 6,
+   "receivedToSentMs": {
+    "p50": 508,
+    "p95": 1440
+   },
+   "sentToIncludedMs": {
+    "p50": 134,
+    "p95": 1146
+   },
+   "receivedToIncludedMs": {
+    "p50": 548,
+    "p95": 2512
+   }
+  },
+  "withdraw": {
+   "n": 16,
+   "receivedToSentMs": {
+    "p50": 338,
+    "p95": 1359
+   },
+   "sentToIncludedMs": {
+    "p50": 1048,
+    "p95": 1115
+   },
+   "receivedToIncludedMs": {
+    "p50": 1399,
+    "p95": 2407
+   }
+  }
+ },
+ "reverted": 0
+}
