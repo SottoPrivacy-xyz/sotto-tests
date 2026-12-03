@@ -20,8 +20,10 @@ const TX = {
   pqDeposit: '0xae0026012373375000df7dc4e041e1b03e61b9d10417d4ce0d08b1d1b8ad7ae7',
   pqSend: '0x50b29d3b881f65c29996dba9d3b22faea2414cfb3a21f645bb69d756e4275aef',
   pqWithdraw: '0xdd6728162842a5640a679452ed297b45d2c755558e4dcb40c053dafbc72474c3',
+  pqSendRelayed: '0x9a9c4179146c05c0b74ed8b1fbd4d0fd4f11bd854556c1adf1c984a3cd22bb01', // same, submitted by the post-quantum relayer
+  pqFreshExit: '0x0f59196e00755d640324439f024f809e093be92a96eab1ffece12f9c6edc6b2a',
 }
-const FRESH = { address: '0x08c6407e01a348ab3d29670e1c5220cf671843e1', fundedBy: '0x95229d02fe8ec54a32045792c25224c6f213ef5ad99a8b6f7b8de1c22f055326' }
+const FRESH = { address: '0x42303af7ac08e72221e8c63a5a0c069240529b9f', fundedBy: TX.pqFreshExit }
 const PAYMENT_LINK = process.env.SOTTO_LINK ?? (await import('node:fs')).readFileSync(new URL('./account1-link.txt', import.meta.url), 'utf8').trim()
 
 let failed = 0
@@ -44,10 +46,15 @@ const nullifiersOf = (rc) => rc.logs.filter((l) => l.address.toLowerCase() === V
   check('pool state: every spend leaves 32-byte nullifier hashes', nul.length === 3 && nul.every((n) => n === 32), `${nul.length} nullifiers`)
 }
 // 2. post-quantum notes: every encrypted output in the new format is 1,224 bytes and starts with version 0x02
-for (const [name, h] of [['deposit (note to yourself)', TX.pqDeposit], ['private send (note to another person)', TX.pqSend], ['withdrawal (change)', TX.pqWithdraw]]) {
+for (const [name, h] of [['deposit (note to yourself)', TX.pqDeposit], ['private send (note to another person)', TX.pqSend], ['withdrawal (change)', TX.pqWithdraw],
+  ['relayed private send', TX.pqSendRelayed], ['withdrawal to a fresh address', TX.pqFreshExit]]) {
   const rc = await rpc('eth_getTransactionReceipt', [h]); const outs = outputsOf(rc)
   check(`post-quantum notes: ${name} outputs are 1,224-byte v2 ciphertexts`, rc.status === '0x1' && outs.length > 0 && outs.every((o) => o.bytes === 1224 && o.version === '02'),
     outs.map((o) => `${o.bytes} B v${o.version}`).join(', '))
+}
+{
+  const tx = await rpc('eth_getTransactionByHash', [TX.pqSendRelayed])
+  check('relayer: the post-quantum send was submitted by the relayer', tx.from.toLowerCase() === RELAYER, `from ${tx.from}`)
 }
 // 3. uniform size: the send's three outputs (recipient, change, gas change) can't be told apart by length
 {
@@ -69,7 +76,9 @@ for (const [name, h] of [['deposit (note to yourself)', TX.pqDeposit], ['private
   const bal = BigInt(await rpc('eth_call', [{ to: WHYPE, data: '0x70a08231' + FRESH.address.slice(2).padStart(64, '0') }, 'latest']))
   const rc = await rpc('eth_getTransactionReceipt', [FRESH.fundedBy])
   const paid = rc.logs.some((l) => l.address.toLowerCase() === WHYPE && l.topics[2] && l.topics[2].slice(26) === FRESH.address.slice(2))
+  const gas = BigInt(await rpc('eth_getBalance', [FRESH.address, 'latest']))
   check('fresh exit: funded from the pool', paid)
+  check('fresh exit: received the gas drop, so it can move without a top-up', gas > 0n, `${Number(gas) / 1e18} HYPE`)
   check('fresh exit: has never sent a transaction (nonce 0), so no public key on chain', nonce === 0, `nonce ${nonce}, WHYPE ${Number(bal) / 1e18}`)
 }
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed')

@@ -1,0 +1,199 @@
+{
+  "network": {
+    "chainId": 99901,
+    "rpc": "https://rpc.elysium.kinetiq.xyz",
+    "indexer": "https://indexer.sottoprivacy.xyz",
+    "relayer": "https://relayer.sottoprivacy.xyz",
+    "vault": "0x1529da6884eF79aA8C585D91170c289931371aFc",
+    "WHYPE": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+  },
+  "eoa": "0xD04aFeb7d680FBE651734047a4D43a7aFE02E73d",
+  "mode": "relayer",
+  "selfNoteWrites": true,
+  "noteBytes": 1224,
+  "amounts": {
+    "deposit": "0.04",
+    "fresh": "0.01"
+  },
+  "steps": {
+    "a": {
+      "tx": "0x4e6b3e19152e1deb22aeaf3d2ce5c4810408beb55b19a2be338b0211c3097cae",
+      "ms": 5020,
+      "gasUsed": "1229157",
+      "outputs": [
+        {
+          "index": 2554,
+          "bytes": 1224
+        }
+      ]
+    },
+    "b": {
+      "tx": "0x9a9c4179146c05c0b74ed8b1fbd4d0fd4f11bd854556c1adf1c984a3cd22bb01",
+      "ms": 5433,
+      "via": "relayer",
+      "gasUsed": "3220567",
+      "calldataBytes": 12644,
+      "outputBytes": [
+        1224,
+        1224,
+        1224
+      ]
+    },
+    "f": {
+      "tx": "0x0f59196e00755d640324439f024f809e093be92a96eab1ffece12f9c6edc6b2a",
+      "ms": 5049,
+      "exitAmount": "0.01",
+      "outputBytes": [
+        1224,
+        1224,
+        1224
+      ]
+    },
+    "c": {
+      "ms": 44148,
+      "want": {
+        "account0": "0.002",
+        "account1": "0.02"
+      },
+      "got": {
+        "account0": "0.002",
+        "account1": "0.02"
+      }
+    },
+    "d": {
+      "account0": {
+        "txs": [],
+        "withdrawn": "0",
+        "left": "0.002",
+        "dustNotes": 1
+      },
+      "account1": {
+        "txs": [
+          "0xc4b5f70ce914894f1a6d278477144c7e8936c4e47c63a06c1a9d85c7080dee1a"
+        ],
+        "withdrawn": "0.017",
+        "left": "0",
+        "dustNotes": 0
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "a: deposit made notes",
+      "ok": true,
+      "detail": "1 notes"
+    },
+    {
+      "name": "a: note #2554 is 1224 bytes",
+      "ok": true
+    },
+    {
+      "name": "a: note #2554 is a long self-note",
+      "ok": true
+    },
+    {
+      "name": "a: note #2554 does NOT open with the viewing key alone",
+      "ok": true
+    },
+    {
+      "name": "b: the payment link carries account 1 key",
+      "ok": true
+    },
+    {
+      "name": "b: every output is 1224 bytes",
+      "ok": true,
+      "detail": "1224, 1224, 1224"
+    },
+    {
+      "name": "b: account 1 opens exactly one output, kind hybrid",
+      "ok": true,
+      "detail": "hybrid"
+    },
+    {
+      "name": "b: account 0's keys (viewing + self + ML-KEM) cannot open account 1's note",
+      "ok": true
+    },
+    {
+      "name": "b: account 1's viewing key alone cannot open its note",
+      "ok": true
+    },
+    {
+      "name": "b: account 0's change (if any) is a long self-note",
+      "ok": true,
+      "detail": "self-long"
+    },
+    {
+      "name": "b: account 1 balance grew by the amount",
+      "ok": true,
+      "detail": "0.02"
+    },
+    {
+      "name": "f: fresh address is a derived one-time address of the seed",
+      "ok": true
+    },
+    {
+      "name": "f: fresh address nonce is 0",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "f: fresh address received WHYPE",
+      "ok": true,
+      "detail": "0.00997"
+    },
+    {
+      "name": "c: a fresh process restores account 0 from the seed",
+      "ok": true,
+      "detail": "2000000000000000 vs 2000000000000000"
+    },
+    {
+      "name": "c: a fresh process restores account 1 (hybrid note) from the seed",
+      "ok": true,
+      "detail": "20000000000000000 vs 20000000000000000"
+    },
+    {
+      "name": "d: account0 emptied back to the EOA (left < 2 relayer fees)",
+      "ok": true,
+      "detail": "0.002 left in 1 notes"
+    },
+    {
+      "name": "d: account1 emptied back to the EOA (left < 2 relayer fees)",
+      "ok": true,
+      "detail": "0 left in 0 notes"
+    }
+  ],
+  "preflight": {
+    "eoaHype": "0.055704710002676561",
+    "relayer": "0x8FE13bE3Cd49fd8298982518fcDBD57Ba9343cfb",
+    "relayerAcceptsBytes": [
+      1224,
+      159
+    ],
+    "relayerAcceptsLong": true,
+    "minShield": "0",
+    "account1Address": "sotto128532e6d84977b13183a1fd0dd5cd53f7599e866af075a65d7c2d7ff4fc4fd19768d968a33dac45e935054366c31ab869a75e07809e4d61185a4aac56c4bc11469f1f4cbdba69b28adff621216319bd47e717955e009abeb4dcfb5adc8900d3f",
+    "account1LinkChars": 1787,
+    "privateBalanceBefore": {
+      "account0": "0",
+      "account1": "0"
+    },
+    "relayerFees": {
+      "transfer": "0.003",
+      "withdraw": "0.003",
+      "withdrawGas": "0.005"
+    }
+  },
+  "freshUntouched": {
+    "address": "0x42303Af7AC08e72221E8c63A5A0C069240529B9F",
+    "derivation": "LetheVaultWallet.withdrawAccount(94211) of account 0 (the wallet's fresh-address derivation)",
+    "index": 94211,
+    "nonce": 0,
+    "whype": "0.00997",
+    "hype": "0.002",
+    "fundedBy": "0x0f59196e00755d640324439f024f809e093be92a96eab1ffece12f9c6edc6b2a",
+    "note": "never sent from: its public key has never been revealed on chain"
+  },
+  "eoaHypeAfter": "0.015949977006426561",
+  "totalMs": 175772,
+  "ok": true
+}
