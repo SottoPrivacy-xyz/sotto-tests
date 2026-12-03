@@ -1,6 +1,6 @@
 # Sotto: tests and test results
 
-**Sotto is the private layer of Elysium.** Your balance sits in one shielded pool with every other token, and what you do inside it is proven, not shown. It covers private balances, transfers and swaps, plus private perps on Hyperliquid. *Trade sotto voce.*
+**Sotto is the quantum-resistant privacy layer of Elysium.** Your balance sits in one shielded pool with every other token, and what you do inside it is proven, not shown. It covers private balances, transfers and swaps, plus private perps on Hyperliquid. *Trade sotto voce.*
 
 This repository publishes the tests behind Sotto's user-facing mechanics and the results of running them: the final live test of release 1.0 on Elysium mainnet with every transaction hash, an earlier live test run, a mainnet speed run, the user-facing findings of two security reviews with their fixes, and a privacy audit of the mainnet run.
 
@@ -22,6 +22,9 @@ results/
   speed.md                speed run on mainnet: click → inclusion per action and path, the per-stage breakdown,
                           medians, method and what still costs time
   speed/                  raw data of the speed run (per-action JSON lines, relayer stage metrics)
+  quantum-notes.md        live mainnet test of the post-quantum notes (2026-12-03): self-notes, hybrid
+                          X25519 + ML-KEM-768 sends, the 198-character address, restore, exits; every tx linked
+  quantum-notes/          raw report of that run (JSON)
 security/
   review-1.md             first security review: user-facing findings and their fixes
   review-2.md             second security review: user-facing findings and their fixes
@@ -38,6 +41,8 @@ tests/
   speed/                  the speed-run drivers (Node.js, website, extension) and the report generator
 ```
 
+**Dates matter.** The runs of 2026-12-01 and 2026-12-02 (`mainnet-launch`, `speed`, `final-run`) were made before the post-quantum notes: their transactions carry 159-byte x25519 notes and 134-character addresses. They stay here as the record of those runs. The tests in `tests/` are the current ones, and `quantum-notes.md` is the run of the post-quantum format.
+
 ## What the tests cover
 
 - **Deposit and shield.** Single notes, gas-note splits, and commitments that match the client library.
@@ -50,6 +55,7 @@ tests/
 - **Merkle tree and root history.** Batched inserts against pair inserts, capacity edges at depth 32, and the root-history window.
 - **Nullifiers and double spends.**
 - **Relayer safety as users see it.** Simulation at the exact gas limit sent, gas traps, fee floors, unpriceable fees, note cooldowns after reverts, rate limiting behind a proxy, and deadline headroom.
+- **Post-quantum notes.** Self-notes under a 256-bit seed key, hybrid X25519 + ML-KEM-768 notes to others, every encrypted output 1,224 bytes and indistinguishable by kind, the 198-character `sotto1` address with the ML-KEM key fingerprint, key-directory substitution refused, tampered notes rejected without a crash, restore from the recovery phrase, sync caches re-scanned after a format change, and draining an account to zero.
 - **Privacy regressions** from the privacy audit: random ticket and seed counters, no recipient probing, rounded public exits, quotes through our proxy, a fixed gas-note size, and minimal encrypted keeper storage.
 
 ## How the results were produced

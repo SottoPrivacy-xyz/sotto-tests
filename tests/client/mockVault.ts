@@ -3,7 +3,7 @@
  * a mocked indexer + relayer behind one fetch, a fake prover. No network, no chain.
  */
 import { getAddress, type Address, type Hex } from 'viem'
-import { SottoKeys, SottoVaultWallet, Note, assetOf, bucketUp, VAULT_GAS, type VaultDeployment } from '../src'
+import { SottoKeys, SottoVaultWallet, Note, assetOf, bucketUp, VAULT_GAS, pqKeyHash, pqBucketBits, pqBucketOf, hexToBytes, type VaultDeployment } from '../src'
 
 export const seed = (s: string) => new TextEncoder().encode(s.padEnd(32, '_'))
 export const WHYPE = getAddress('0x000000000000000000000000000000000000e3e3')
@@ -53,6 +53,8 @@ export interface MockEnv {
   /** proofs the fake prover built */
   proofs: number
   rows: { index: number; commitment: Hex; encryptedOutput: Hex }[]
+  /** the indexer's post-quantum key directory (ML-KEM public keys, hex); POST /v1/pq-keys adds to it */
+  pqKeys: Hex[]
 }
 
 export function mockVault(o: {
@@ -80,6 +82,7 @@ export function mockVault(o: {
     requests: [],
     proofs: 0,
     rows,
+    pqKeys: [],
     ...(o.env ?? {}),
   }
   const json = (v: unknown, status = 200) =>
@@ -95,6 +98,19 @@ export function mockVault(o: {
         return json({ nullifiers: all.filter((n) => n.seq >= from), complete: false })
       }
       if (u.pathname === '/v1/tokens') return json({ tokens: [] })
+      // post-quantum key directory (services/indexer/src/pqKeys.ts), without the validation
+      if (u.pathname === '/v1/pq-keys' && init?.method === 'POST') {
+        const key = JSON.parse(String(init.body)).key as Hex
+        const added = !env.pqKeys.includes(key)
+        if (added) env.pqKeys.push(key)
+        return json({ hash: '0x' + Buffer.from(pqKeyHash(hexToBytes(key))).toString('hex'), added })
+      }
+      if (u.pathname === '/v1/pq-keys') return json({ count: env.pqKeys.length, bucketBits: pqBucketBits(env.pqKeys.length) })
+      const pb = u.pathname.match(/^\/v1\/pq-keys\/bucket\/(\d+)\/(\d+)$/)
+      if (pb) {
+        const keys = env.pqKeys.filter((k) => pqBucketOf(pqKeyHash(hexToBytes(k)), Number(pb[1])) === Number(pb[2]))
+        return json({ bits: Number(pb[1]), bucket: Number(pb[2]), keys })
+      }
       return json({ error: 'not found' }, 404)
     }
     if (u.pathname === '/v1/vault/fees') {

@@ -1,0 +1,183 @@
+{
+  "network": {
+    "chainId": 99901,
+    "rpc": "https://rpc.elysium.kinetiq.xyz",
+    "indexer": "https://indexer.sottoprivacy.xyz",
+    "relayer": "https://relayer.sottoprivacy.xyz",
+    "vault": "0x1529da6884eF79aA8C585D91170c289931371aFc",
+    "WHYPE": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+  },
+  "eoa": "0xD04aFeb7d680FBE651734047a4D43a7aFE02E73d",
+  "mode": "direct (b, d) from the EOA",
+  "selfNoteWrites": true,
+  "noteBytes": 1224,
+  "amounts": {
+    "deposit": "0.03",
+    "fresh": "0.01"
+  },
+  "steps": {
+    "a": {
+      "tx": "0xae0026012373375000df7dc4e041e1b03e61b9d10417d4ce0d08b1d1b8ad7ae7",
+      "ms": 6488,
+      "gasUsed": "1232313",
+      "outputs": [
+        {
+          "index": 2462,
+          "bytes": 1224
+        }
+      ]
+    },
+    "b": {
+      "tx": "0x50b29d3b881f65c29996dba9d3b22faea2414cfb3a21f645bb69d756e4275aef",
+      "ms": 6190,
+      "via": "EOA (direct)",
+      "gasUsed": "3207859",
+      "calldataBytes": 12644,
+      "outputBytes": [
+        1224,
+        1224,
+        1224
+      ]
+    },
+    "f": {
+      "skipped": "needs a relayer that accepts long notes (gas drop)"
+    },
+    "c": {
+      "ms": 20732,
+      "want": {
+        "account0": "0.041985576005323064",
+        "account1": "0.015"
+      },
+      "got": {
+        "account0": "0.041985576005323064",
+        "account1": "0.015"
+      }
+    },
+    "d": {
+      "account0": {
+        "txs": [
+          "0xe426ad9fb2b2b8306d49577a40d29c18c5c0d46ef0d40a154a18e8f799fd9dce",
+          "0x35d3879e5b215c917dbb6039100d8a65f811fabb27f571b1b503df0e71775146",
+          "0x41844d26419f68c9d0090e74f019026272b7655c5d58d9af184e05b09b276edb",
+          "0x3021228e10c286efdfb2472ebea057593d60503a05be8bbd96f23a241963c5ad",
+          "0x272c5e0915b9f2c908d965f1964647637b22c7fc82452fb3da87fa5a349f1162",
+          "0x9cf5b81369c10a3cdcb4d14c9e88239c6063bbd8ef3b553941e8ef81b398986a",
+          "0x06a48a446b36f071de1abdc6346abac80350f325ce08eeabb47fc20e9ca2149c",
+          "0x18b89236cfe7288b826ecd432fd5428e92f613da6221e9dcb1e86a0daa5dcf12",
+          "0x6309884d9b50d3d96c4f06ca8260de403a3776e1d9da517e39a60ef48ecdc119",
+          "0x2663479886ea2054ae918360884869db9d52bf1bd34ab2bc2fb121d7d39b50ee",
+          "0x61bc16172b26f69e0e09d28e679ce678e293ff5c3655d8a00265039b5015f9df",
+          "0xa4a6424414b0a33a74ec5f33cd67777e85cde77b6e58115780f5ad284392f4b0",
+          "0xea2309d8a2debefd9309fec421305df1e30e04b75358a2d6a06289ab0303c15c",
+          "0x04ed0a8117d3b71f0bd282c170b951664ae779ee364b8a9ca8922ef5dd7e1de9",
+          "0xe8cf0f617a52b5150c71c5c430b8b4862558d1f40b7196c94ac47d3928f358cf",
+          "0x80dfa5a0c7870ae57dc3c8745228baa1bfc07280dc509bd40ca79f309311c26e",
+          "0xa43a3236f38a74379f4faa8aacde9c6a171ea2454b3929f99cfcb9ed2e487613"
+        ],
+        "left": "0",
+        "via": "EOA (direct)"
+      },
+      "account1": {
+        "txs": [
+          "0xdd6728162842a5640a679452ed297b45d2c755558e4dcb40c053dafbc72474c3"
+        ],
+        "left": "0",
+        "via": "EOA (direct)"
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "a: deposit made notes",
+      "ok": true,
+      "detail": "1 notes"
+    },
+    {
+      "name": "a: note #2462 is 1224 bytes",
+      "ok": true
+    },
+    {
+      "name": "a: note #2462 is a long self-note",
+      "ok": true
+    },
+    {
+      "name": "a: note #2462 does NOT open with the viewing key alone",
+      "ok": true
+    },
+    {
+      "name": "b: the payment link carries account 1 key",
+      "ok": true
+    },
+    {
+      "name": "b: every output is 1224 bytes",
+      "ok": true,
+      "detail": "1224, 1224, 1224"
+    },
+    {
+      "name": "b: account 1 opens exactly one output, kind hybrid",
+      "ok": true,
+      "detail": "hybrid"
+    },
+    {
+      "name": "b: account 0's keys (viewing + self + ML-KEM) cannot open account 1's note",
+      "ok": true
+    },
+    {
+      "name": "b: account 1's viewing key alone cannot open its note",
+      "ok": true
+    },
+    {
+      "name": "b: account 0's change (if any) is a long self-note",
+      "ok": true,
+      "detail": "self-long"
+    },
+    {
+      "name": "b: account 1 balance grew by the amount",
+      "ok": true,
+      "detail": "0.015"
+    },
+    {
+      "name": "c: a fresh process restores account 0 from the seed",
+      "ok": true,
+      "detail": "41985576005323064 vs 41985576005323064"
+    },
+    {
+      "name": "c: a fresh process restores account 1 (hybrid note) from the seed",
+      "ok": true,
+      "detail": "15000000000000000 vs 15000000000000000"
+    },
+    {
+      "name": "d: account0 emptied back to the EOA",
+      "ok": true,
+      "detail": "0 left"
+    },
+    {
+      "name": "d: account1 emptied back to the EOA",
+      "ok": true,
+      "detail": "0 left"
+    }
+  ],
+  "preflight": {
+    "eoaHype": "0.058586251782712364",
+    "relayer": "0x8FE13bE3Cd49fd8298982518fcDBD57Ba9343cfb",
+    "relayerAcceptsBytes": [
+      159
+    ],
+    "relayerAcceptsLong": false,
+    "minShield": "0",
+    "account1Address": "sotto128532e6d84977b13183a1fd0dd5cd53f7599e866af075a65d7c2d7ff4fc4fd19768d968a33dac45e935054366c31ab869a75e07809e4d61185a4aac56c4bc11469f1f4cbdba69b28adff621216319bd47e717955e009abeb4dcfb5adc8900d3f",
+    "account1LinkChars": 1787,
+    "privateBalanceBefore": {
+      "account0": "0.026985576005323064",
+      "account1": "0"
+    },
+    "relayerFees": {
+      "transfer": "0",
+      "withdraw": "0",
+      "withdrawGas": "0"
+    }
+  },
+  "eoaHypeAfter": "0.009601141426269458",
+  "totalMs": 531977,
+  "ok": true
+}

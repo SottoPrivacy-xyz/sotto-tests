@@ -163,7 +163,7 @@ test('privacy queue: encrypted on the device, run when due, cancel, retry', asyn
 
 // ------------------------------------------------------------------ constant ciphertext size
 
-test('every encrypted vault output has the same length (relayer ENC_OUTPUT_BYTES = 159)', () => {
+test('every encrypted vault output has the same length (relayer ENC_OUTPUT_BYTES = 1224)', () => {
   const asset = assetOf(USDC)
   const lens = new Set([
     new Note({ amount: 5n, owner: alice, asset }).encrypt().length,
@@ -172,5 +172,5 @@ test('every encrypted vault output has the same length (relayer ENC_OUTPUT_BYTES
     new Note({ amount: 0n, owner: alice, keyIndex: 77, asset: assetOf(WHYPE) }).encrypt().length,
   ])
   assert.equal(lens.size, 1)
-  assert.equal(([...lens][0] - 2) / 2, 159)
+  assert.equal(([...lens][0] - 2) / 2, 1224)
 })

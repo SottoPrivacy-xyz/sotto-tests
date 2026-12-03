@@ -10,13 +10,13 @@ import type { AddressInfo } from 'node:net'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { encodeAbiParameters, encodeFunctionData, getAddress, isAddressEqual, parseAbi, type Address, type Hex } from 'viem'
+import { encodeAbiParameters, encodeFunctionData, getAddress, isAddressEqual, parseAbi, parseTransaction, type Address, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import {
   VAULT_GAS, LEGACY_POOL_GAS, ORDER_ABI, bucketUp, encodeTicketData, ticketIdOf, signTicketOrder, ticketDomain, type TicketOrder,
-  ramsesCall, swapExactInCall, encodeVaultOrder,
+  ramsesCall, swapExactInCall, encodeVaultOrder, GAS_DROP_UNITS,
 } from '@sotto/client'
-import { createRelayer, relayerConfig, parseMargin, SIM_GAS_PRICE_FACTOR, type RelayerConfig, type RelayerPublicClient, type RelayerWalletClient } from '../src/relayer'
+import { createRelayer, relayerConfig, parseMargin, SIM_GAS_PRICE_FACTOR, type RelayerConfig, type RelayerPublicClient } from '../src/relayer'
 import { SaltedExpiringSet } from '../src/salted'
 import { RelayerState, STATE_FILE } from '../src/state'
 import { swapDeadlineOf, MAX_CALLDATA_BYTES } from '../src/calldata'
@@ -35,7 +35,7 @@ const ADAPTER = addr(0x1005)
 const POOL = addr(0x1006)
 const MEME = addr(0x1007) // a token nobody can price (like a trap token admitted by AnyTokenVerifier)
 const USER = addr(0xbeef)
-const ENC = ('0x' + '00'.repeat(159)) as Hex
+const ENC = ('0x' + '00'.repeat(1224)) as Hex
 const h32 = (n: bigint | number) => ('0x' + BigInt(n).toString(16).padStart(64, '0')) as Hex
 let seq = 1000
 const fresh = () => h32(++seq)
@@ -100,8 +100,10 @@ function fakeChain(init: Partial<ChainOpts> = {}) {
       log.estimate.push(a)
       return o.gasUsed
     },
-    waitForTransactionReceipt: receipt,
     getTransactionReceipt: receipt,
+    // the relayer's own sends and receipt polls (raw JSON-RPC, src/sender.ts): eth_getTransactionCount,
+    // eth_sendRawTransaction (decoded into log.sent), eth_getTransactionReceipt (raw format; null while pending)
+    request: (a: { method: string; params?: any[] }) => rawRpc(a, o, log, wallet),
   }
   const wallet = {
     sendTransaction: async (a: any) => {
@@ -109,7 +111,30 @@ function fakeChain(init: Partial<ChainOpts> = {}) {
       return h32(0xa000 + log.sent.length)
     },
   }
-  return { o, log, pub: pub as unknown as RelayerPublicClient, wallet: wallet as unknown as RelayerWalletClient }
+  return { o, log, pub: pub as unknown as RelayerPublicClient }
+}
+/** raw JSON-RPC of the fake chain: what the relayer's sender and own-receipt poll ask for */
+async function rawRpc(
+  { method, params }: { method: string; params?: any[] },
+  o: { status: Status; hangReceipts: boolean },
+  log: { sent: any[] },
+  wallet: { sendTransaction: (a: any) => Promise<Hex> },
+): Promise<unknown> {
+  switch (method) {
+    case 'eth_getTransactionCount': return '0x' + log.sent.length.toString(16)
+    case 'eth_sendRawTransaction': return wallet.sendTransaction(decodeSent(params![0]))
+    case 'eth_getTransactionByHash': return null
+    // the gas drop's limit (Nitro: 21000 + L1 poster gas, Elysium Dec 2026: 0x52ae with a fee)
+    case 'eth_estimateGas': return '0x52ae'
+    case 'eth_getTransactionReceipt':
+      return o.hangReceipts ? null : { status: o.status === 'success' ? '0x1' : '0x0', blockNumber: '0x1', logs: [] }
+  }
+  throw new Error(`unexpected request ${method}`)
+}
+/** a signed transaction as the fields the old wallet.sendTransaction mock logged */
+function decodeSent(raw: Hex) {
+  const t = parseTransaction(raw) as any
+  return { to: t.to ? getAddress(t.to) : undefined, data: t.data, value: t.value, gas: t.gas, nonce: t.nonce, accessList: t.accessList, maxFeePerGas: t.maxFeePerGas, maxPriorityFeePerGas: t.maxPriorityFeePerGas, chainId: t.chainId, type: t.type, raw }
 }
 
 const fakeFetch = (async (url: string) => {
@@ -121,7 +146,7 @@ const dep = { hub: HUB, WHYPE, USDC, vault: VAULT, ticketSwapAdapter: ADAPTER }
 function setup(chainInit: Partial<ChainOpts> = {}, cfg: Partial<RelayerConfig> = {}, env: Record<string, string> = {}) {
   const chain = fakeChain(chainInit)
   const config = { ...relayerConfig({ RATE_LIMIT_PER_MIN: '0', ...env }, dep, CHAIN_ID), ...cfg }
-  const relayer = createRelayer({ pub: chain.pub, wallet: chain.wallet, account, config, fetch: fakeFetch })
+  const relayer = createRelayer({ pub: chain.pub, account, config, fetch: fakeFetch })
   return { ...chain, relayer, config }
 }
 
@@ -215,6 +240,20 @@ function legacyBody(o: { nullifiers?: Hex[]; fee: bigint; extAmount?: bigint; ad
 }
 const legacyQuote = (kind: string) => bucketUp(withFeeMargin(LEGACY_POOL_GAS[kind] * GP)) // pool token = WHYPE
 
+// ---------------------------------------------------------------- config
+test('config: SIM_GAS_MARGIN default 1.5, TRUST_PROXY off unless 1/true, ban TTL default 1 h', () => {
+  const c = relayerConfig({}, dep, CHAIN_ID)
+  assert.equal(c.simGasMarginBps, 15_000n)
+  assert.equal(c.trustProxy, false)
+  assert.equal(c.banTtlMs, 3_600_000)
+  assert.equal(relayerConfig({ TRUST_PROXY: '1' }, dep, CHAIN_ID).trustProxy, true)
+  assert.equal(relayerConfig({ TRUST_PROXY: 'TRUE' }, dep, CHAIN_ID).trustProxy, true)
+  assert.equal(relayerConfig({ TRUST_PROXY: 'yes' }, dep, CHAIN_ID).trustProxy, false)
+  assert.equal(parseMargin('2'), 20_000n)
+  assert.throws(() => parseMargin('0.9'))
+  assert.throws(() => parseMargin('abc'))
+})
+
 // ---------------------------------------------------------------- (a) (b) (c) gas limit
 test('(a) gas trap: a call that only succeeds with ~the block gas limit is refused, nothing is sent', async () => {
   const { relayer, log } = setup({ minGas: 30_000_000n })
@@ -261,21 +300,56 @@ test('(b) the sent gas limit is exactly the simulated one (table x margin), with
   assert.equal(relayer.stats().inflight, 0)
 })
 
-test('(b) a swap gets the swap limit; withdraw_gas keeps its drop (21k transfer of the bucketed amount)', async () => {
+test('note lengths: 1224-byte outputs are relayed; 159 (pre-PQ) only with ENC_OUTPUT_BYTES_LEGACY, one length per transaction', async () => {
+  const OLD = ('0x' + '00'.repeat(159)) as Hex
+  const { relayer, log } = setup()
+  const s = await serve(relayer.handle)
+  const ok = await s.post('/v1/vault/transact', transferBody())
+  assert.equal(ok.status, 200, JSON.stringify(ok.body))
+  const old = transferBody()
+  old.extData.encryptedOutput1 = old.extData.encryptedOutput2 = old.extData.encryptedGasOutput = OLD
+  const r0 = await s.post('/v1/vault/transact', old)
+  assert.match(r0.body.error, /exactly 1224 bytes/)
+  const odd = transferBody()
+  odd.extData.encryptedOutput1 = odd.extData.encryptedOutput2 = odd.extData.encryptedGasOutput = ('0x' + '00'.repeat(1000)) as Hex
+  assert.match((await s.post('/v1/vault/transact', odd)).body.error, /exactly 1224 bytes/)
+  assert.deepEqual((await s.get('/v1/info')).body.encOutputBytes, [1224])
+  await s.close()
+  assert.equal(log.sent.length, 1)
+  await relayer.idle()
+  assert.equal(relayerConfig({}, dep, CHAIN_ID).encOutputBytes, 1224)
+  assert.equal(relayerConfig({}, dep, CHAIN_ID).encOutputBytesLegacy, 0)
+  // a rollout window for old clients: 159 accepted too, but never mixed with 1224 in one transaction
+  const legacy = setup({}, {}, { ENC_OUTPUT_BYTES_LEGACY: '159' })
+  const s2 = await serve(legacy.relayer.handle)
+  const old2 = transferBody()
+  old2.extData.encryptedOutput1 = old2.extData.encryptedOutput2 = old2.extData.encryptedGasOutput = OLD
+  assert.equal((await s2.post('/v1/vault/transact', old2)).status, 200)
+  const mixed = transferBody()
+  mixed.extData.encryptedOutput1 = OLD // a 159-byte output next to 1224-byte ones would single it out
+  const r1 = await s2.post('/v1/vault/transact', mixed)
+  assert.equal(r1.status, 400)
+  assert.match(r1.body.error, /same length/)
+  assert.deepEqual((await s2.get('/v1/info')).body.encOutputBytes, [1224, 159])
+  await s2.close()
+  await legacy.relayer.idle()
+})
+
+test('(b) a swap gets the swap limit; withdraw_gas keeps its drop (a transfer of the bucketed amount, limit from eth_estimateGas)', async () => {
   const { relayer, log } = setup({ gasUsed: 3_430_000n })
   const swap = await relayer.vaultTransact(vaultBody({ extAmount: -(10n ** 18n), recipient: addr(0x3001), adapterData: '0x1234', gasFee: vaultQuote('swap') }))
   assert.ok(swap.hash)
   assert.equal(log.sent[0].gas, L(VAULT_GAS, 'swap'))
-  const fee = bucketUp(withFeeMargin(VAULT_GAS.withdraw * GP) + withFeeMargin(21_000n * GP) + bucketUp(1_000_000n * GP))
+  const fee = bucketUp(withFeeMargin(VAULT_GAS.withdraw * GP) + withFeeMargin(21_000n * GP) + bucketUp(GAS_DROP_UNITS * GP))
   const w = await relayer.vaultTransact(vaultBody({ extAmount: -(10n ** 18n), token: WHYPE, fee, gasDrop: true }))
-  assert.equal(w.gasDrop, bucketUp(1_000_000n * GP).toString())
+  assert.equal(w.gasDrop, bucketUp(GAS_DROP_UNITS * GP).toString())
   assert.equal(log.sent[1].gas, L(VAULT_GAS, 'withdraw'))
   await relayer.idle()
   for (let i = 0; i < 50 && log.sent.length < 3; i++) await new Promise((r) => setTimeout(r, 5))
   assert.equal(log.sent.length, 3)
   assert.equal(log.sent[2].to, USER)
-  assert.equal(log.sent[2].value, bucketUp(1_000_000n * GP))
-  assert.equal(log.sent[2].gas, 21_000n)
+  assert.equal(log.sent[2].value, bucketUp(GAS_DROP_UNITS * GP))
+  assert.equal(log.sent[2].gas, 21_166n + 21_166n / 4n + 1000n, 'estimate (21000 + poster gas) + 25% + 1000')
 })
 
 test('(c) gasUsed above the table x margin is refused', async () => {
@@ -499,6 +573,26 @@ const ramses = (deadline: bigint) => ramsesCall({ tokenIn: WHYPE, tokenOut: MEME
 const launchpadAbi = parseAbi(['function swapExactIn(address token, bool buy, uint256 amountIn, uint256 minOut, address recipient, uint256 deadline) payable returns (uint256)'])
 const tmp = () => mkdtempSync(join(tmpdir(), 'sotto-relayer-'))
 
+test('config: review-2 defaults (state dir, ban max TTL, breaker, headroom, status bucket, price haircut / timeout)', () => {
+  const c = relayerConfig({}, dep, CHAIN_ID)
+  assert.equal(c.stateDir, undefined)
+  assert.equal(c.banMaxTtlMs, 30 * 86_400_000)
+  assert.equal(c.maxRevertsPerHour, 5)
+  assert.equal(c.minDeadlineSec, 30)
+  assert.equal(c.minTicketExpirySec, 60)
+  assert.equal(c.statusRateLimitPerMin, 120)
+  assert.equal(c.montraHaircutBps, 2000)
+  assert.equal(c.priceTimeoutMs, 5000)
+  const e = relayerConfig({
+    RELAY_STATE_DIR: '/data', RELAY_BAN_MAX_TTL_SEC: '60', RELAY_MAX_REVERTS_PER_HOUR: '0', RELAY_MIN_DEADLINE_SEC: '45',
+    RELAY_MIN_TICKET_EXPIRY_SEC: '90', STATUS_RATE_LIMIT_PER_MIN: '10', MONTRA_PRICE_HAIRCUT_BPS: '500', PRICE_TIMEOUT_MS: '100',
+  }, dep, CHAIN_ID)
+  assert.deepEqual(
+    [e.stateDir, e.banMaxTtlMs, e.maxRevertsPerHour, e.minDeadlineSec, e.minTicketExpirySec, e.statusRateLimitPerMin, e.montraHaircutBps, e.priceTimeoutMs],
+    ['/data', 60_000, 0, 45, 90, 10, 500, 100],
+  )
+})
+
 test('M-4a ticket: the order deadline needs 30 s of headroom and the ticket expiry 60 s; refused before simulation', async () => {
   const { relayer, log } = setup()
   await assert.rejects(relayer.vaultTicket(await ticketBody({ deadlineIn: 29n })), /order deadline expired or too close/)
@@ -617,6 +711,38 @@ test('M-4d state file: expiry is a GC bound; an unreadable file stops the start 
   }
 })
 
+test('M-4e circuit breaker: N on-chain reverts of one kind within an hour pause that kind (503), shown in /health, kept over a restart', async () => {
+  const dir = tmp()
+  try {
+    // one test client here: the review-3 distinct-client / volume conditions are relaxed (see poc-review3 for them)
+    const { relayer, log } = setup({ status: 'reverted' }, { stateDir: dir, maxRevertsPerHour: 2, breakerMinClients: 1 })
+    const s = await serve(relayer.handle)
+    for (let i = 0; i < 2; i++) assert.equal((await s.post('/v1/vault/ticket', await ticketBody())).status, 200)
+    await relayer.idle()
+    const paused = await s.post('/v1/vault/ticket', await ticketBody())
+    assert.equal(paused.status, 503)
+    assert.match(paused.body.error, /ticket transactions is paused/)
+    assert.equal(log.sent.length, 2)
+    // other kinds keep going
+    assert.equal((await s.post('/v1/vault/transact', transferBody())).status, 200)
+    const h = await s.get('/health')
+    assert.equal(typeof h.body.paused.ticket, 'string')
+    assert.ok(Date.parse(h.body.paused.ticket) > Date.now() + 3_500_000)
+    assert.equal(h.body.paused.vault, null)
+    assert.equal((await s.get('/v1/metrics')).body.paused.ticket, h.body.paused.ticket)
+    await relayer.idle()
+    await s.close()
+    // a restart does not reset the breaker
+    const again = setup({}, { stateDir: dir, maxRevertsPerHour: 2, breakerMinClients: 1 })
+    await assert.rejects(again.relayer.vaultTicket(await ticketBody()), /paused/)
+    // 0 = off
+    const off = setup({}, { stateDir: dir, maxRevertsPerHour: 0 })
+    assert.ok((await off.relayer.vaultTicket(await ticketBody())).hash)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // ---------------------------------------------------------------- review 2: L-e Montra prices
 function priceSetup(montra: (url: string, init: any) => Promise<Response>, cfg: Partial<RelayerConfig> = {}) {
   const chain = fakeChain()
@@ -627,7 +753,7 @@ function priceSetup(montra: (url: string, init: any) => Promise<Response>, cfg: 
     return montra(String(url), init)
   }) as unknown as typeof globalThis.fetch
   const config = { ...relayerConfig({ RATE_LIMIT_PER_MIN: '0' }, dep, CHAIN_ID), ...cfg }
-  return { ...chain, seen, relayer: createRelayer({ pub: chain.pub, wallet: chain.wallet, account, config, fetch }) }
+  return { ...chain, seen, relayer: createRelayer({ pub: chain.pub, account, config, fetch }) }
 }
 const json = (x: unknown) => async () => new Response(JSON.stringify(x))
 /** the vault fee for `kind` in a token worth `per` HYPE wei per whole token (18 decimals) */
@@ -718,6 +844,40 @@ test('M-5 concurrent long polls share ONE block watcher (no per-request polling 
   await s.close()
 })
 
+test('escalating note bans: 15 min, then 24 h within 7 days, then until spent (30 d); history per note, persisted', () => {
+  const dir = tmp()
+  try {
+    const MIN = 60_000, H = 60 * MIN, D = 24 * H
+    const p = { stepsMs: [15 * MIN, D], finalMs: 30 * D, windowMs: 7 * D }
+    const s = new RelayerState(dir, 0)
+    assert.deepEqual(s.strike(['n:1', 'n:2'], p, 0), { level: 1, until: 15 * MIN })
+    assert.equal(s.banned('n:1', 15 * MIN - 1), true)
+    assert.equal(s.banned('n:1', 15 * MIN), false, 'one honest revert costs 15 minutes')
+    // 2nd revert within 7 days (n:1 in a new combination keeps its history), across a restart
+    const s2 = new RelayerState(dir, H)
+    assert.deepEqual(s2.strike(['n:1', 'n:3'], p, H), { level: 2, until: H + D })
+    assert.equal(new RelayerState(dir, H).bannedUntil('n:3', H), H + D, 'the whole set is banned at the higher level')
+    // 3rd: until spent, at most 30 days
+    assert.deepEqual(s2.strike(['n:1'], p, 2 * D), { level: 3, until: 32 * D })
+    assert.deepEqual(s2.strike(['n:1'], p, 33 * D).level, 1, 'after 7 quiet days the history is gone')
+    // spent: ban and history dropped
+    s2.unban('n:1')
+    assert.equal(s2.banned('n:1', 33 * D), false)
+    assert.deepEqual(s2.strike(['n:1'], p, 33 * D + 1).level, 1)
+    const file = readFileSync(join(dir, STATE_FILE), 'utf8')
+    assert.ok(!/n:1/.test(file), 'salted hashes only')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('config: escalating ban defaults (15 min / 24 h / 7-day window) and env overrides', () => {
+  const d = relayerConfig({}, dep, CHAIN_ID)
+  assert.deepEqual([d.banFirstMs, d.banSecondMs, d.banStrikeWindowMs], [900_000, 86_400_000, 7 * 86_400_000])
+  const e = relayerConfig({ RELAY_BAN_FIRST_SEC: '60', RELAY_BAN_SECOND_SEC: '120', RELAY_BAN_STRIKE_WINDOW_SEC: '600' }, dep, CHAIN_ID)
+  assert.deepEqual([e.banFirstMs, e.banSecondMs, e.banStrikeWindowMs], [60_000, 120_000, 600_000])
+})
+
 test('mainnet 2026-12-01: a base fee that rose above the cached eth_gasPrice does not fail the simulation', async () => {
   // live: maxFeePerGas 501100000 (cached eth_gasPrice) < block base fee 501250000 -> relayer 400 on a valid transfer
   const { relayer, log } = setup({ baseFee: GP + GP / 10n })
@@ -728,4 +888,77 @@ test('mainnet 2026-12-01: a base fee that rose above the cached eth_gasPrice doe
   assert.equal(log.sent.length, 1)
   assert.ok(log.call[0].gasPrice > GP + GP / 10n)
   await relayer.idle()
+})
+
+test('mainnet 2026-12-01: RPC reads ride out a few seconds of public-RPC rate limiting (429) before failing', async () => {
+  const { rpcRetry } = await import('../src/relayer')
+  const d = rpcRetry({})
+  assert.deepEqual(d, { retryCount: 6, retryDelay: 400 })
+  // viem backs off exponentially from retryDelay: 0.4 + 0.8 + ... + 12.8 s, far longer than its 1 s default
+  const total = Array.from({ length: d.retryCount }, (_, i) => d.retryDelay * 2 ** i).reduce((a, b) => a + b, 0)
+  assert.ok(total > 20_000, `${total} ms`)
+  assert.deepEqual(rpcRetry({ RPC_RETRY_COUNT: '2', RPC_RETRY_DELAY_MS: '100' }), { retryCount: 2, retryDelay: 100 })
+  assert.deepEqual(rpcRetry({ RPC_RETRY_COUNT: 'x', RPC_RETRY_DELAY_MS: '99999' }), { retryCount: 6, retryDelay: 400 })
+})
+
+test('an RPC error carrying the provider URL (Alchemy key in the path) never reaches the client', async () => {
+  const key = 'AbCdEfGh1234567890IjKlMnOp'
+  const { relayer, pub } = setup()
+  ;(pub as any).call = async () => {
+    const e: any = new Error(`HTTP request failed.\n\nStatus: 429\nURL: https://elysium-mainnet.g.alchemy.com/v2/${key}\nRequest body: {}`)
+    e.shortMessage = `HTTP request failed. URL: https://elysium-mainnet.g.alchemy.com/v2/${key}`
+    e.details = `upstream wss://elysium-mainnet.g.alchemy.com/v2/${key} closed`
+    throw e
+  }
+  const s = await serve(relayer.handle)
+  const r = await s.post('/v1/vault/transact', transferBody())
+  await s.close()
+  assert.equal(r.status, 400)
+  assert.ok(!JSON.stringify(r.body).includes(key), JSON.stringify(r.body))
+  assert.match(r.body.error, /alchemy\.com\/v2\/\*\*\*/)
+})
+
+test('paid RPC: /v1/status of our own relayed tx is answered by the relayer receipt wait (no lookup, no watcher)', async () => {
+  const { relayer, pub, o } = setup({ hangReceipts: true })
+  let lookups = 0
+  let blockPolls = 0
+  ;(pub as any).getTransactionReceipt = async () => { lookups++; return null }
+  ;(pub as any).getBlockNumber = async () => { blockPolls++; return 1n }
+  // the relayer's own receipt poll (raw eth_getTransactionReceipt) sees the tx mined once released
+  const rawRequest = (pub as any).request
+  let mined = false
+  ;(pub as any).request = async (a: any) =>
+    a.method === 'eth_getTransactionReceipt' ? (mined ? { status: '0x1', logs: [], blockNumber: '0x2a' } : null) : rawRequest(a)
+  const release = () => { mined = true; o.hangReceipts = false }
+  const s = await serve(relayer.handle)
+  const r = await s.post('/v1/vault/transact', transferBody())
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  const poll = s.get(`/v1/status/${r.body.hash}?wait=5000`)
+  await new Promise((ok) => setTimeout(ok, 150))
+  release()
+  const st = await poll
+  assert.deepEqual([st.body.status, st.body.blockNumber], ['success', '42'])
+  // and again later: from memory
+  assert.equal((await s.get(`/v1/status/${r.body.hash}`)).body.status, 'success')
+  await s.close()
+  assert.equal(lookups, 0)
+  assert.equal(blockPolls, 0)
+  assert.equal(relayer.stats().waiting, 0)
+})
+
+test('paid RPC: long polls on unknown hashes are looked up at most once a second each, within a global budget', async () => {
+  const { relayer, pub } = setup({}, { statusRateLimitPerMin: 0 })
+  let lookups = 0
+  ;(pub as any).getTransactionReceipt = async () => { lookups++; throw new Error('TransactionReceiptNotFoundError') }
+  const s = await serve(relayer.handle)
+  const n = 60
+  const t0 = Date.now()
+  const polls = Array.from({ length: n }, (_, i) => s.get(`/v1/status/${h32(0xc000 + i)}?wait=2500`))
+  const res = await Promise.all(polls)
+  const secs = (Date.now() - t0) / 1000
+  await s.close()
+  assert.ok(res.every((x) => x.body.status === 'pending'))
+  // n first lookups, then at most 20 per second for all of them together (not n x 10 blocks per second)
+  assert.ok(lookups <= n + Math.ceil(secs + 1) * 20, `${lookups} lookups in ${secs.toFixed(1)} s`)
+  assert.equal(relayer.stats().waiting, 0)
 })
