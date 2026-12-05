@@ -72,9 +72,14 @@ Commands and per-file results are in `results/test-suites.md`.
 
 **Speed run.** Click → inclusion was measured for every private action through a Node.js script, the website and the extension, with the stage breakdown (proof, submit, relayer checks, simulation, send, inclusion). Method and results are in `results/speed.md`.
 
-## Reading the tests
+## Running the tests
 
-The test files are published for reading and review. They import the contract sources (`../src/...`) and the client library and service sources (`../src/...`), and those sources are not part of this repository. A few setup lines in the Solidity tests call test-deployment helpers (`_testHub()`, `_allowTarget(...)`, `_deployVaultFixture(...)` and similar) whose comments say what they set up. So the folders are not buildable on their own. The speed drivers in `tests/speed/` also read the test wallet file, the service URLs and the traded token from environment variables; none of these values are in the repository.
+The tests here are a snapshot for reading. The runnable versions live next to their sources:
+
+- **Contracts:** https://github.com/SottoPrivacy-xyz/sotto-contracts: `npm ci && forge test`. The Solidity tests run against a test-only hub mock, and `npm run check-deployed` shows that the compiled contracts match the code on Elysium mainnet.
+- **Client library, wallet extension and services:** https://github.com/SottoPrivacy-xyz/sotto-client: `pnpm install && pnpm test`. That covers the client library (real UltraHonk proofs, post-quantum notes), the wallet core, the extension, the relayer, the indexer, the bridge keeper and the Hyperliquid proxy.
+
+In this repository the files import sources that are not here (`../src/...`), so its folders are not buildable on their own. The speed drivers in `tests/speed/` also read the test wallet file, the service URLs and the traded token from environment variables; none of these values are in the repository.
 
 Test secrets are public test values only:
 - the standard development mnemonic (`test test … junk`);
