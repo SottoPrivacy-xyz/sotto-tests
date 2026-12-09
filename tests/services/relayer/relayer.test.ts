@@ -669,7 +669,7 @@ test('M-4d persistent note ban: salted hashes on disk (no nullifier), survives a
     await a.relayer.vaultTransact(transferBody(nulls))
     await a.relayer.idle()
     const file = readFileSync(join(dir, STATE_FILE), 'utf8')
-    for (const n of nulls) assert.ok(!file.toLowerCase().includes(BigInt(n).toString(16)), 'no nullifier in the clear')
+    for (const n of nulls) assert.ok(!file.toLowerCase().includes(n.slice(2).toLowerCase()), 'no nullifier in the clear')
     assert.equal(Object.keys(JSON.parse(file).bans).length, 3)
     assert.equal(a.relayer.stats().bannedNotes, 3)
 

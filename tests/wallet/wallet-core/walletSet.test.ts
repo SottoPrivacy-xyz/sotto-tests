@@ -73,3 +73,27 @@ test('a site wallet phrase imported into the extension = the same public and pri
   await set.select(MAIN_WALLET)
   assert.equal(set.active.selected.address, k.selected.address)
 })
+
+test('regression: a second wallet and a second account each change BOTH the public and the private address', async () => {
+  const { set } = await setup()
+  const main = { pub: set.active.selected.address, priv: set.active.privateAddress() }
+  // a second account of the same phrase: its own public AND private address (it used to keep account 0's private one)
+  await set.active.addAccount()
+  const acc2 = { pub: set.active.selected.address, priv: set.active.privateAddress() }
+  assert.notEqual(acc2.pub, main.pub)
+  assert.notEqual(acc2.priv, main.priv, 'account 2 must not share the private address of account 1')
+  assert.deepEqual(set.active.accounts().map((a) => a.privateAddress), [main.priv, acc2.priv])
+  await set.active.select(0)
+  assert.equal(set.active.privateAddress(), main.priv, 'switching back restores account 1 (its private address is unchanged)')
+  // a second wallet (another phrase): both addresses differ from every account of the first
+  await set.add(OTHER, 'pw-123456', 'Second')
+  const w2 = { pub: set.active.selected.address, priv: set.active.privateAddress() }
+  for (const x of [main, acc2]) {
+    assert.notEqual(w2.pub, x.pub)
+    assert.notEqual(w2.priv, x.priv)
+  }
+  // keys follow the selection, with no stale cache between wallets
+  await set.select(MAIN_WALLET)
+  assert.equal(set.active.privateAddress(), main.priv)
+  assert.notEqual(set.active.sottoKeys().viewingKey, (await (async () => { await set.select((await set.list())[1].id); return set.active.sottoKeys().viewingKey })()))
+})

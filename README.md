@@ -27,6 +27,8 @@ results/
   quantum-notes/          raw report of that run (JSON)
   update-1-0-15.md        update 1.0.15 (2026-12-09): test suites of the new code (1,062 passed, 0 failed) and a live
                           mainnet run of public-address swaps, wrap and unwrap; every tx linked
+  update-1-0-16.md        update 1.0.16 (2026-12-09): test suites of the new code (1,093 passed, 0 failed) and the
+                          browser end-to-end run of the extension (28 of 28), incl. a private flow on a local chain
 security/
   review-1.md             first security review: user-facing findings and their fixes
   review-2.md             second security review: user-facing findings and their fixes
@@ -38,7 +40,8 @@ tests/
   contracts/              Foundry tests (Solidity) and their fixtures
   circuits/               the Noir Poseidon2 reference and the scripts that generate the proof fixtures
   client/                 TypeScript client library tests (node:test), incl. the regression tests of the final run
-  wallet/                 site wallet core and browser extension unit tests; live/ has the 1.0.15 mainnet script
+  wallet/                 site wallet core and browser extension unit tests; e2e/ has the extension's browser tests,
+                          live/ the 1.0.15 mainnet script
   services/               relayer, bridge keeper, hl-proxy and indexer tests
   speed/                  the speed-run drivers (Node.js, website, extension) and the report generator
 ```

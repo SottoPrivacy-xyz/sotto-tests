@@ -26,13 +26,16 @@ test('import derives the standard BIP44 accounts (m/44\'/60\'/0\'/0/i)', async (
   assert.deepEqual(k.accounts().map((a) => a.name), ['Account 1', 'Account 2'])
 })
 
-test('private keys come from the same seed (client library accountsFromMnemonic) and do not depend on the account index', async () => {
+test('private keys come from the same seed (client accountsFromMnemonic): each account has its own private address', async () => {
   const { k } = await fresh()
   const ref = accountsFromMnemonic(TEST_PHRASE).keys
+  assert.equal(k.privateAddress(), encodeAddress(ref.address), 'account 1 = the first-release derivation')
   await k.addAccount()
   await k.select(1)
-  assert.equal(k.sottoKeys().spendingKey, ref.spendingKey)
-  assert.equal(k.privateAddress(), encodeAddress(ref.address))
+  const ref1 = accountsFromMnemonic(TEST_PHRASE, { accountIndex: 1 }).keys
+  assert.equal(k.sottoKeys().spendingKey, ref1.spendingKey)
+  assert.equal(k.privateAddress(), encodeAddress(ref1.address))
+  assert.notEqual(k.privateAddress(), encodeAddress(ref.address), 'a second account must not share the first private address')
 })
 
 test('nothing readable at rest: no phrase, no address, no site in storage', async () => {
@@ -93,7 +96,13 @@ test('auto-lock: timer and alarm check', async () => {
   k.lockIfExpired()
   assert.equal(k.unlocked, false)
   assert.equal(locked, true)
-  await assert.rejects(k.setAutoLock(0), /1..1440/)
+  await assert.rejects(k.setAutoLock(-1), /1..1440/)
+  await assert.rejects(k.setAutoLock(2000), /1..1440/)
+  await k.unlock('correct horse') // 0 = only when the browser closes: no timer of its own
+  await k.setAutoLock(0)
+  t += 10 * 24 * 3600_000
+  k.lockIfExpired()
+  assert.equal(k.unlocked, true)
 })
 
 test('unlock throttling after 5 wrong passwords', async () => {
