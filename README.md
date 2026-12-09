@@ -25,6 +25,8 @@ results/
   quantum-notes.md        live mainnet test of the post-quantum notes (2026-12-03): self-notes, hybrid
                           X25519 + ML-KEM-768 sends, the 198-character address, restore, exits; every tx linked
   quantum-notes/          raw report of that run (JSON)
+  update-1-0-15.md        update 1.0.15 (2026-12-09): test suites of the new code (1,062 passed, 0 failed) and a live
+                          mainnet run of public-address swaps, wrap and unwrap; every tx linked
 security/
   review-1.md             first security review: user-facing findings and their fixes
   review-2.md             second security review: user-facing findings and their fixes
@@ -36,7 +38,7 @@ tests/
   contracts/              Foundry tests (Solidity) and their fixtures
   circuits/               the Noir Poseidon2 reference and the scripts that generate the proof fixtures
   client/                 TypeScript client library tests (node:test), incl. the regression tests of the final run
-  wallet/                 site wallet core and browser extension unit tests
+  wallet/                 site wallet core and browser extension unit tests; live/ has the 1.0.15 mainnet script
   services/               relayer, bridge keeper, hl-proxy and indexer tests
   speed/                  the speed-run drivers (Node.js, website, extension) and the report generator
 ```
