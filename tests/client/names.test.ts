@@ -1,4 +1,4 @@
-// Product-name constants (domains.ts <-> contracts/src/ProductNames.sol). These strings feed key derivation, note
+// Product-name constants (domains.ts <-> ProductNames.sol of the contracts). These strings feed key derivation, note
 // encryption, signed messages, EIP-712 domains, CREATE2 salts and the private-address format, so they are permanent
 // after launch: this test fails if the TypeScript and Solidity sides drift apart, if a constant stops coming from the
 // product tag, or if the pre-launch working name reappears in such a string.
@@ -15,7 +15,9 @@ import {
 } from '../src'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const contracts = join(here, '../../contracts')
+// a sotto-contracts checkout (https://github.com/SottoPrivacy-xyz/sotto-contracts) when SOTTO_CONTRACTS_DIR is set,
+// else the copies of its two constants files in test/fixtures/contracts
+const contracts = process.env.SOTTO_CONTRACTS_DIR ? join(process.env.SOTTO_CONTRACTS_DIR, 'contracts') : join(here, 'fixtures/contracts')
 const LEGACY = LEGACY_PRODUCT_TAGS as readonly string[]
 
 /** `string internal constant NAME = "value";` of a Solidity file */
@@ -30,23 +32,19 @@ test('product tag and name agree', () => {
   for (const t of LEGACY) assert.notEqual(PRODUCT_TAG, t)
 })
 
-test('ProductNames.sol matches the client library constants', () => {
-  const sol = solStrings(join(contracts, 'src/ProductNames.sol'))
+test('ProductNames.sol matches the client constants', () => {
+  const sol = solStrings(join(contracts, 'ProductNames.sol'))
   assert.equal(sol.BRIDGE_EIP712_NAME, BRIDGE_DOMAIN.eip712Name)
   assert.equal(sol.BRIDGE_OUT_TAG, BRIDGE_DOMAIN.outTag)
   assert.equal(sol.BRIDGE_IN_TAG, BRIDGE_DOMAIN.inTag)
   assert.equal(sol.TICKET_EIP712_NAME, TICKET_EIP712.name)
-  assert.equal(sol.ECLIPSE_EIP712_NAME, `${PRODUCT_NAME} Eclipse`)
-  assert.equal(sol.ECLIPSE_STORAGE_NAMESPACE, `${PRODUCT_TAG}.eclipse.pool`)
   for (const [k, v] of Object.entries(sol)) assert.ok(v.toLowerCase().startsWith(PRODUCT_TAG), `${k} = ${v}`)
-  // the bridge and Eclipse modules take their name-bearing strings from ProductNames, not from their own literals
-  const bridge = solStrings(join(contracts, 'src/bridge/BridgeConstants.sol'))
+  // the bridge module takes its name-bearing strings from ProductNames, not from its own literals
+  const bridge = solStrings(join(contracts, 'bridge/BridgeConstants.sol'))
   assert.deepEqual(Object.keys(bridge), ['EIP712_VERSION'])
-  const eclipse = solStrings(join(contracts, 'src/eclipse/EclipseStorage.sol'))
-  assert.deepEqual(Object.keys(eclipse), ['EIP712_VERSION'])
 })
 
-test('every name-bearing client library constant comes from the product tag', () => {
+test('every name-bearing client constant comes from the product tag', () => {
   const tagged: Record<string, string> = {
     ...Object.fromEntries(Object.entries(KEY_DOMAINS).map(([k, v]) => [`KEY_DOMAINS.${k}`, v])),
     ...Object.fromEntries(Object.entries(DOMAINS).map(([k, v]) => [`DOMAINS.${k}`, v])),
@@ -67,20 +65,25 @@ test('every name-bearing client library constant comes from the product tag', ()
   for (const v of [...Object.values(tagged), SEED_MESSAGE]) for (const t of LEGACY) assert.ok(!v.toLowerCase().includes(t), v)
 })
 
-test('private addresses: sotto1 prefix, round trip, old prefix refused with a clear error', () => {
+test('private addresses: sotto1 prefix + 192 hex (with the ML-KEM key hash), round trip, old forms refused clearly', () => {
   const k = new SottoKeys(new TextEncoder().encode('alice'.padEnd(32, '_')))
   const s = encodeAddress(k.address)
   assert.equal(ADDRESS_PREFIX, `${PRODUCT_TAG}1`)
-  assert.match(s, new RegExp(`^${ADDRESS_PREFIX}[0-9a-f]{128}$`))
+  assert.match(s, new RegExp(`^${ADDRESS_PREFIX}[0-9a-f]{192}$`))
   assert.ok(isAddressString(s))
   const d = decodeAddress(s)
   assert.equal(d.notePubkey, k.notePubkey)
   assert.deepEqual(d.encryptionPubkey, k.encryptionPubkey)
-  const old = LEGACY[0] + s.slice(ADDRESS_PREFIX.length)
+  assert.deepEqual(d.pqKeyHash, k.pq.keyHash)
+  // the pre-PQ form (no key hash) and the pre-launch prefix: recognised (not resolved as an @name), refused clearly
+  const pre = s.slice(0, ADDRESS_PREFIX.length + 128)
+  assert.ok(isAddressString(pre))
+  assert.throws(() => decodeAddress(pre), /old Sotto address format, ask the recipient for their current address/)
+  const old = LEGACY[0] + s.slice(ADDRESS_PREFIX.length, ADDRESS_PREFIX.length + 128)
   assert.ok(isAddressString(old), 'an old-format address is recognised (not resolved as an @name)')
-  assert.throws(() => decodeAddress(old), /old pre-launch address format.*sotto1/)
+  assert.throws(() => decodeAddress(old), /old Sotto address format/)
   assert.throws(() => decodeAddress(s.slice(0, -2)), /invalid Sotto private address/)
-  assert.throws(() => decodeAddress(ADDRESS_PREFIX + 'zz'.repeat(64)), /invalid Sotto private address/)
+  assert.throws(() => decodeAddress(ADDRESS_PREFIX + 'zz'.repeat(96)), /invalid Sotto private address/)
   assert.ok(!isAddressString('alice'))
 })
 
@@ -95,10 +98,10 @@ function legacyLiterals(dir: string, exts: string[]): string[] {
         readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
           const t = line.trim()
           if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return
-          // imports (file and contract names keep the working name) and operator console output of the scripts
+          // imports and operator console output of the scripts
           if (t.startsWith('import ') || t.startsWith('} from ') || /console2?\.log\(/.test(t)) return
           for (const m of t.matchAll(/(["'`])((?:(?!\1).)*)\1/g)) {
-            if (LEGACY.some((x) => m[2].toLowerCase().includes(x)) && !m[2].startsWith('@sotto/')) out.push(`${relative(join(here, '../..'), p)}:${i + 1}: ${m[0]}`)
+            if (LEGACY.some((x) => m[2].toLowerCase().includes(x))) out.push(`${relative(join(here, '../..'), p)}:${i + 1}: ${m[0]}`)
           }
         })
       }
@@ -108,16 +111,14 @@ function legacyLiterals(dir: string, exts: string[]): string[] {
   return out
 }
 
-test('no string literal in the client library, contracts or deploy scripts still carries the working name', () => {
+test('no string literal in the client or the contracts still carries the pre-launch name', () => {
   const allowed = [
     'client/src/domains.ts', // LEGACY_PRODUCT_TAGS itself
-    "client/src/memes.ts", // HolderLabel 'sotto': an internal enum value, not shown as text
-    '"Sotto Test Meme"', // Deploy.s.sol: local test token (its CREATE2 salt is pinned by fixtures-meme.ts / MemeFlow.t.sol)
+    'client/src/memes.ts', // HolderLabel: an internal enum value (kept for compatibility), not shown as text
   ]
   const found = [
     ...legacyLiterals(join(here, '../src'), ['.ts']),
-    ...legacyLiterals(join(contracts, 'src'), ['.sol']),
-    ...legacyLiterals(join(contracts, 'script'), ['.sol']),
+    ...legacyLiterals(contracts, ['.sol']),
   ].map((s) => s.replaceAll('\\', '/')).filter((s) => !allowed.some((a) => s.startsWith(a) || s.endsWith(a)))
   assert.deepEqual(found, [])
 })

@@ -63,7 +63,7 @@ test('directory: limits (max keys, oversized bucket) and the in-memory publish l
   assert.equal(clientOf(req('1.1.1.1, 2.2.2.2'), true), '2.2.2.2', 'the last hop (our proxy), not the client-chosen first')
 })
 
-test('SDK IndexerClient against the directory: publish, bucketed lookup, verified against the key hash in the address', async () => {
+test('client IndexerClient against the directory: publish, bucketed lookup, verified against the key hash in the address', async () => {
   const dir = new PqKeyDirectory(new DatabaseSync(':memory:'))
   const urls: string[] = []
   const f = (async (url: string, init?: RequestInit) => {

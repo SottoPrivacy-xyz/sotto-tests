@@ -1,5 +1,5 @@
 /**
- * Price check: the route a swap / ticket order is built for is checked against an independent on-chain
+ * Security review 3, M-3: the route a swap / ticket order is built for is checked against an independent on-chain
  * quote (the wallet's own RPC) before anything is proved or signed. The keeper's quote proxy alone can no longer set
  * minOut for everyone.
  */
@@ -121,4 +121,26 @@ test('final mainnet run: a transient RPC failure of every ladder read is read ag
   const g = guard({ quote: async (_i, _o, a) => { if (fail > 0) { fail--; throw new Error('RPC Request failed') } return new Map([['uniswap-v2', cp(a)]]) } })
   const r = await g.check(route(E18, cp(E18)), 300)
   assert.ok(r.bound > 0n, 'checked against the second reading')
+})
+
+test('a pair without a venue of its own is bounded through WHYPE: an honest two-hop quote passes, an understated one is refused', async () => {
+  // USDC -> WHYPE pool (1,000,000 USDC / 25,000 WHYPE) and WHYPE -> MEME pool; no USDC <-> MEME venue at all
+  const usdcToW = (a: bigint) => cp(a, 1_000_000n * 10n ** 6n, 25_000n * E18)
+  const asked: { i: Address; o: Address; a: bigint }[] = []
+  const g = guard({
+    quote: async (i, o, a) => {
+      asked.push({ i, o, a })
+      if (i === USDC6 && o === WHYPE) return new Map([['v2:usdc', usdcToW(a)]])
+      if (i === WHYPE && o === MEME) return new Map([['v2:meme', cp(a)]])
+      return new Map()
+    },
+  })
+  const a = 250n * 10n ** 6n // 250 USDC
+  const honest = cp(usdcToW(a))
+  await g.check(route(a, honest, USDC6, MEME), 300)
+  await assert.rejects(g.check(route(a, (honest * 60n) / 100n, USDC6, MEME), 300), (e) => isPriceCheckError(e) && (e as any).detail.reason === 'diverged')
+  assert.ok(asked.every((x) => x.a !== a), 'the legs are read on the ladders, never at the user amount')
+  // a leg without a venue: still refused as unverified
+  const oneLeg = guard({ quote: async (i, o, x) => (i === USDC6 && o === WHYPE ? new Map([['v2:usdc', usdcToW(x)]]) : new Map()) })
+  await assert.rejects(oneLeg.check(route(a, honest, USDC6, MEME), 300), (e) => isPriceCheckError(e) && (e as any).detail.reason === 'unverified')
 })

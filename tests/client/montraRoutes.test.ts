@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { decodeAbiParameters, decodeFunctionData, encodeFunctionResult, getAddress, type Address, type Hex } from 'viem'
 import {
   MONTRA_ROUTE_QUOTER_CODE, MONTRA_ROUTE_QUOTER_ADDRESS, RAMSES, MONTRA, MONTRA_QUOTE_TOKENS, RAMSES_AMOUNT_IN_OFFSET,
@@ -9,7 +10,8 @@ import {
   type MontraViaQuote,
 } from '../src'
 
-const artifact = new URL('../../contracts/out/MontraRouteQuoter.sol/MontraRouteQuoter.json', import.meta.url)
+// compiled sotto-contracts (forge build) when SOTTO_CONTRACTS_DIR points at a checkout; skipped otherwise
+const artifact = resolve(process.env.SOTTO_CONTRACTS_DIR ?? '/nonexistent', 'out/MontraRouteQuoter.sol/MontraRouteQuoter.json')
 const W = WHYPE_MAINNET
 const KNTQ = getAddress(MONTRA_QUOTE_TOKENS.KNTQ)
 const MONTRA_T = getAddress(MONTRA_QUOTE_TOKENS.MONTRA)

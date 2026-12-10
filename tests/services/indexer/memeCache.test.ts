@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SwrCache, WarmQueue } from '../src/memeCache'
+import { memeTokenPath, SwrCache, WarmQueue } from '../src/memeCache'
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
@@ -50,4 +50,14 @@ test('warm queue: bounded concurrency, dedup per interval, bounded backlog', asy
   assert.equal(done, 5)
   assert.equal(peak, 2)
   assert.equal(q.add('a'), false) // warmed less than everyMs ago
+})
+
+test('only /v1/memes/:token is the details route: /trades and /candles are not (they fall to 404)', () => {
+  const split = (p: string) => p.split('/').filter(Boolean)
+  const t = '0xA0D3C65d7DE62931C1A0cf62FB9BbDAC7af29215'
+  assert.equal(memeTokenPath(split(`/v1/memes/${t}`)), t)
+  assert.equal(memeTokenPath(split(`/v1/memes/${t}/trades`)), null)
+  assert.equal(memeTokenPath(split(`/v1/memes/${t}/candles`)), null)
+  assert.equal(memeTokenPath(split('/v1/memes')), null)
+  assert.equal(memeTokenPath(split(`/v1/pools/${t}`)), null)
 })

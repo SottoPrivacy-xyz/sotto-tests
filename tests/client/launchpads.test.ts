@@ -173,5 +173,5 @@ test('launchpadVenueRoutes / recognizeLaunchToken across all integrated launchpa
   assert.equal(r[0].amountOut, 70n)
   const ru = await launchpadVenueRoutes({ client, tokenIn: USDC, tokenOut: ELYS10, amountIn: 10n, whype: WHYPE })
   assert.equal(ru[0].amountOut, 50n)
-  assert.deepEqual(LAUNCHPADS.map((l) => l.id), ['ascend', 'volta', 'clanker'])
+  assert.deepEqual(LAUNCHPADS.map((l) => l.id), ['ascend', 'volta', 'clanker', 'obol', 'mesa'])
 })

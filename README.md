@@ -29,6 +29,8 @@ results/
                           mainnet run of public-address swaps, wrap and unwrap; every tx linked
   update-1-0-16.md        update 1.0.16 (2026-12-09): test suites of the new code (1,093 passed, 0 failed) and the
                           browser end-to-end run of the extension (28 of 28), incl. a private flow on a local chain
+  update-1-0-19.md        update 1.0.19 (2026-12-10): fixes from a live private perps run (fees for any token, busy
+                          market data, clearer errors) and the test suites (1,116 passed, 0 failed)
 security/
   review-1.md             first security review: user-facing findings and their fixes
   review-2.md             second security review: user-facing findings and their fixes

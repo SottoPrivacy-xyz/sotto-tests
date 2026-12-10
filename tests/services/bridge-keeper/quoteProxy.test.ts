@@ -117,7 +117,7 @@ test('rate limiter: per client per minute, stores salted hashes only, forgets on
   assert.equal(new SaltedRateLimiter(0).limited('x'), false, '0 = off')
 })
 
-test('end to end: client library fetchRelayQuote -> proxy over HTTP -> mocked Relay; client IP never reaches Relay', async () => {
+test('end to end: client fetchRelayQuote -> proxy over HTTP -> mocked Relay; client IP never reaches Relay', async () => {
   const up = upstream(200, { requestId: '0xabc', steps: [] })
   const proxy = createQuoteProxy({ apiKey: KEY, upstream: 'https://relay.test', chains: CHAINS, fetch: up.f })
   const logs: string[] = []

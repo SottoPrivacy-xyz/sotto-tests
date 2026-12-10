@@ -143,7 +143,8 @@ test('privacy queue: encrypted on the device, run when due, cancel, retry', asyn
   ])
   // nothing readable in the underlying storage, and keys do not name the account
   const dump = JSON.stringify([...(raw as any).m.entries()])
-  assert.ok(!dump.includes('withdraw') && !dump.includes(USDC.slice(2)) && !dump.includes('2000'))
+  // (the amount is looked for as a JSON value: a bare "2000" can occur by chance inside random hex ciphertext)
+  assert.ok(!dump.includes('withdraw') && !dump.includes(USDC.slice(2)) && !dump.includes('"2000"'))
   assert.equal(await q.nextDueAt(), 1_000)
   const sent: string[] = []
   const ran = await q.runDue({ withdraw: async (i) => { sent.push(i.amount); return '0xhash' } }, 2_000)

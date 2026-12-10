@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync, statSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { parseStoreKey, encryptRows, decryptRows, readStore, writeStore } from '../src/store'
+import { parseStoreKey, encryptRows, decryptRows, readStore, writeStore, dropPlaintextStore, createPersister } from '../src/store'
 
 const KEY_HEX = 'ab'.repeat(32)
 const KEY = Buffer.from(KEY_HEX, 'hex')
@@ -75,4 +75,38 @@ test('wrong key, tampered or unknown file: refuses with a clear error that has n
   assert.throws(() => decryptRows(JSON.stringify({ ...j, v: 3 }), KEY), /unknown format/)
   assert.throws(() => decryptRows('not json', KEY), /unknown format/)
   assert.throws(() => decryptRows('{"a":1}', KEY), /unknown format/)
+})
+
+test('review-3 I-13: no key -> a leftover PLAINTEXT job file is deleted (rows handed back for memory); an encrypted one is kept', () => {
+  const t = tmpFile()
+  try {
+    writeFileSync(t.file, JSON.stringify(ROWS))
+    writeFileSync(t.file + '.tmp', JSON.stringify(ROWS))
+    const r = dropPlaintextStore(t.file)
+    assert.equal(r.deleted, true)
+    assert.deepEqual(r.rows, ROWS)
+    assert.equal(existsSync(t.file), false, 'no note keys left on disk')
+    assert.equal(existsSync(t.file + '.tmp'), false)
+    // an encrypted file (a run with the key) stays: a later start with the key resumes it
+    writeStore(t.file, ROWS, KEY)
+    assert.deepEqual(dropPlaintextStore(t.file), { rows: [], deleted: false })
+    assert.equal(existsSync(t.file), true)
+    assert.deepEqual(dropPlaintextStore(join(t.dir, 'missing.json')), { rows: [], deleted: false })
+  } finally {
+    t.done()
+  }
+})
+
+test('review-3 M-9: the persister writes once per burst and flushes on demand', async () => {
+  let writes = 0
+  const p = createPersister(() => { writes++ }, 20)
+  for (let i = 0; i < 100; i++) p.schedule()
+  assert.equal(writes, 0)
+  await new Promise((r) => setTimeout(r, 60))
+  assert.equal(writes, 1)
+  p.schedule()
+  p.flush()
+  p.flush()
+  assert.equal(writes, 2)
+  assert.equal(p.pending(), false)
 })

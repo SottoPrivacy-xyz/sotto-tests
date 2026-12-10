@@ -1,5 +1,5 @@
 // Variant A trading (src/hlTrading.ts, src/hlAccounts.ts).
-// 1. Signing is byte-exact with Hyperliquid's official Python client library:
+// 1. Signing is byte-exact with Hyperliquid's official Python SDK:
 //    - the hard-coded vectors of hyperliquid-python-sdk tests/signing_test.py (copied verbatim below), and
 //    - fixtures-hl-trading.json, generated with hyperliquid-python-sdk 0.24.1 by scripts/hl/gen_vectors.py
 //      (builder codes, HIP-3 / spot asset ids, TP/SL groupings, batchModify, approveBuilderFee, userSetAbstraction, sendAsset…).
@@ -23,7 +23,7 @@ const w = privateKeyToAccount('0x01234567890123456789012345678901234567890123456
 const n = (s: { r: string; s: string; v: number }) => ({ r: BigInt(s.r), s: BigInt(s.s), v: s.v })
 const same = (a: unknown, b: unknown, msg?: string) => assert.equal(JSON.stringify(a), JSON.stringify(b), msg) // key order matters for msgpack
 
-// ------------------------------------------------------------------ 1a. official client library test vectors (signing_test.py)
+// ------------------------------------------------------------------ 1a. official SDK test vectors (signing_test.py)
 
 test('official vectors: phantom agent of an IOC order (production hash)', () => {
   const a = orderAction([orderWire({ assetId: 4, isBuy: true, price: floatToWire(1670.1), size: floatToWire(0.0147), reduceOnly: false, type: { limit: { tif: 'Ioc' } } })])
@@ -60,7 +60,7 @@ test('official vectors: user-signed usdSend and withdraw (testnet)', async () =>
     n({ r: '0x8363524c799e90ce9bc41022f7c39b4e9bdba786e5f9c72b20e43e1462c37cf9', s: '0x58b1411a775938b83e29182e8ef74975f9054c8e97ebf5ec2dc8d51bfc893881', v: 28 }))
 })
 
-// ------------------------------------------------------------------ 1b. vectors generated with the official client library
+// ------------------------------------------------------------------ 1b. vectors generated with the official SDK
 
 test('generated vectors: every L1 action hash + signature (mainnet and testnet)', async () => {
   assert.equal(w.address, V.address)
@@ -71,7 +71,7 @@ test('generated vectors: every L1 action hash + signature (mainnet and testnet)'
   }
 })
 
-test('generated vectors: our builders produce the same actions as the official client library', () => {
+test('generated vectors: our builders produce the same actions as the official SDK', () => {
   const B = { b: '0x1234567890ABCDEF1234567890abcdef12345678' as Address, f: 25 }
   const get = (name: string) => V.l1.find((c: any) => c.name === name).action
   const lim = (tif: 'Gtc' | 'Ioc' | 'Alo') => ({ limit: { tif } })
@@ -479,7 +479,7 @@ test('M-6 pins: an unpinned coin may not change its asset id between loads (prev
   // the trader remembers what it signed for: a later market list that moves a coin is refused before signing
   const { sim, t, m } = await setupSim()
   const listing = (assetId: number) => new HlMarkets([...m.list, { ...m.get('ETH'), coin: 'NEWC', name: 'NEWC', assetId }], m.dexes, m.spotTokens)
-  ;(t as any).markets = listing(300) // a coin listed after the client library shipped: not pinned
+  ;(t as any).markets = listing(300) // a coin listed after the SDK shipped: not pinned
   await t.setLeverage('NEWC', 3)
   assert.equal(sim.sent.at(-1).action.asset, 300)
   ;(t as any).markets = listing(301)

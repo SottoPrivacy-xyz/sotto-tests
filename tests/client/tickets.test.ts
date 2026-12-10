@@ -20,7 +20,7 @@ const WHYPE = getAddress('0x000000000000000000000000000000000000e3e3')
 const MEME = getAddress('0x000000000000000000000000000000000000b0b0')
 const ADAPTER = getAddress('0x0000000000000000000000000000000000007ac0')
 const E18 = 10n ** 18n
-const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../contracts/test/fixtures/tickets.json'), 'utf8'))
+const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, 'fixtures/tickets.json'), 'utf8'))
 
 const hex = (n: number) => ('0x' + n.toString(16).padStart(64, '0')) as Hex
 function rec(p: Partial<TicketRecord> & { index: number }): TicketRecord {
@@ -76,8 +76,8 @@ test('expiry is quantized: tickets proved in the same bucket share it', () => {
 
 const orderOf = (o: any): TicketOrder => ({ ...o, minOut: BigInt(o.minOut), deadline: BigInt(o.deadline), amountOffset2: BigInt(o.amountOffset2) })
 
-test('EIP-712: client library digest and signature equal what the contract verified (fixture)', async () => {
-  const f = fixture.clientOrder
+test('EIP-712: client digest and signature equal what the contract verified (fixture)', async () => {
+  const f = fixture.sdkOrder
   const order = orderOf(f.order)
   const domain = ticketDomain(fixture.chainId, fixture.addresses.ticketAdapter)
   assert.equal(hashTicketOrder(domain, order), f.digest)
@@ -93,7 +93,7 @@ test('EIP-712: client library digest and signature equal what the contract verif
 })
 
 test('EIP-712: two-leg order (leg 2 fields) hashes like the contract (fixture)', async () => {
-  const f = fixture.clientOrder2
+  const f = fixture.sdkOrder2
   const order = orderOf(f.order)
   assert.notEqual(order.mid, ZERO_ADDRESS)
   const domain = ticketDomain(fixture.chainId, fixture.addresses.ticketAdapter)
@@ -232,7 +232,7 @@ test('execute calldata encodes the fixture ticket', () => {
   const big = (x: any): any => (typeof x === 'string' && /^\d+$/.test(x) ? BigInt(x) : Array.isArray(x) ? x.map(big) : x)
   const args = Object.fromEntries(Object.entries(t.args).map(([k, v]) => [k, big(v)])) as any
   const ext = { ...t.extData, extAmount: BigInt(t.extData.extAmount), fee: BigInt(t.extData.fee), gasFee: BigInt(t.extData.gasFee) }
-  const data = encodeTicketExecute(args, ext, orderOf(fixture.clientOrder.order), fixture.clientOrder.signature)
+  const data = encodeTicketExecute(args, ext, orderOf(fixture.sdkOrder.order), fixture.sdkOrder.signature)
   assert.ok(data.startsWith('0x') && data.length > 2000)
 })
 

@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mockVault, relayerFee, WHYPE, GWEI } from './mockVault'
+import { mockVault, relayerFee, WHYPE, USDC, GWEI } from './mockVault'
 
 const F = relayerFee('withdraw', GWEI)
 const T = relayerFee('transfer', GWEI)
@@ -39,4 +39,18 @@ test('a spend that would merge two notes worth less than the fee together fails 
   const bal = await w.balance(WHYPE)
   await assert.rejects(w.withdraw(WHYPE, bal - F, EOA, { gasDrop: false }), (e: Error) => /smaller than a relayer fee/.test(e.message) && !/does not fit/.test(e.message))
   assert.equal(env.submitted.length, 0)
+})
+
+test('USDC in many small notes: the spend merges them (the dust check uses the token own fee, not the WHYPE fee in wei)', async () => {
+  // mainnet 2026-12-04: 10.03 USDC in 13 notes, a 5.7 USDC send failed with "notes smaller than a relayer fee" because
+  // two USDC notes (6 decimals) were compared with the WHYPE transfer fee (wei)
+  const U = 1_000_000n
+  const usdcFees = { transfer: { [WHYPE]: T, [USDC]: 50_000n }, withdraw: { [WHYPE]: F, [USDC]: 60_000n } }
+  const amounts = [2n * U, 2n * U, 2n * U, 2n * U, 1n * U, 1n * U]
+  const { w, env } = mockVault({ notes: amounts.map((amount) => ({ amount, token: USDC })), env: { fees: usdcFees }, options: { privacy: { roundPublicExits: false } } })
+  // the mock vault does not mint the merged note, so only the first step is checked: a merge is sent, no dust error
+  const err = await w.withdraw(USDC, 5n * U, EOA, { gasDrop: false }).then(() => null, (e: Error) => e)
+  assert.ok(!err || !/smaller than a relayer fee/.test(err.message), err?.message)
+  assert.ok(env.submitted.length >= 1, 'a merge went to the relayer')
+  assert.equal(env.submitted[0].body.extData.recipient.toLowerCase(), '0x0000000000000000000000000000000000000000', 'the first transaction is a private merge, not the withdrawal')
 })

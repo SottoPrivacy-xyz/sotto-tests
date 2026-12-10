@@ -16,7 +16,7 @@ const A = '0x000000000000000000000000000000000000a0A0' as const
 const W = '0x000000000000000000000000000000000000e3e3' as const
 const RECIPIENT = '0x000000000000000000000000000000000000bEEF' as const
 
-/** prove raw circuit inputs (bypasses every client library check: only the circuit decides) */
+/** prove raw circuit inputs (bypasses every client check: only the circuit decides) */
 async function proveRaw(i: VaultCircuitInputs) {
   const prover = await getHonkProver(artifacts)
   return prover.prove(noirInputs(i))

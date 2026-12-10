@@ -13,10 +13,10 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { getAddress, type Hex } from 'viem'
+import { getAddress, parseTransaction, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { VAULT_GAS, bucketUp, encodeTicketData, ticketIdOf, signTicketOrder, ticketDomain, type TicketOrder } from '@sotto/client'
-import { createRelayer, relayerConfig, type RelayerConfig, type RelayerPublicClient, type RelayerWalletClient } from '../src/relayer'
+import { createRelayer, relayerConfig, type RelayerConfig, type RelayerPublicClient } from '../src/relayer'
 
 const CHAIN_ID = 31337
 const GP = 1_000_000_000n
@@ -25,7 +25,7 @@ const addr = (n: number) => getAddress('0x' + n.toString(16).padStart(40, '0'))
 const ZERO = addr(0)
 const [HUB, WHYPE, USDC, VAULT, ADAPTER] = [0x1001, 0x1002, 0x1003, 0x1004, 0x1005].map(addr)
 const MEME = addr(0x1007)
-const ENC = ('0x' + '00'.repeat(159)) as Hex
+const ENC = ('0x' + '00'.repeat(1224)) as Hex
 const h32 = (n: bigint | number) => ('0x' + BigInt(n).toString(16).padStart(64, '0')) as Hex
 const fee = bucketUp((VAULT_GAS.ticket * GP * 13_000n) / 10_000n)
 
@@ -41,15 +41,21 @@ function chain(status: 'success' | 'reverted') {
     call: async (a: any) => (calls.push(a), { data: undefined }), // simulation at `latest` passes
     createAccessList: async () => ({ accessList: [], gasUsed: 3_000_000n }),
     estimateGas: async () => 3_000_000n,
-    waitForTransactionReceipt: async () => ({ status, logs: [], blockNumber: 1n }),
     getTransactionReceipt: async () => ({ status, logs: [], blockNumber: 1n }),
+    // the relayer's own sends + receipt polls (raw JSON-RPC, src/sender.ts)
+    request: async ({ method, params }: { method: string; params?: any[] }) => {
+      if (method === 'eth_getTransactionCount') return '0x' + sent.length.toString(16)
+      if (method === 'eth_sendRawTransaction') return wallet.sendTransaction(parseTransaction(params![0]))
+      if (method === 'eth_getTransactionReceipt') return { status: status === 'success' ? '0x1' : '0x0', logs: [], blockNumber: '0x1' }
+      throw new Error(`unexpected request ${method}`)
+    },
   }
   const wallet = { sendTransaction: async (a: any) => (sent.push(a), h32(0xa000 + sent.length)) }
-  return { sent, calls, pub: pub as unknown as RelayerPublicClient, wallet: wallet as unknown as RelayerWalletClient }
+  return { sent, calls, pub: pub as unknown as RelayerPublicClient }
 }
 function relayer(c: ReturnType<typeof chain>, cfg: Partial<RelayerConfig> = {}) {
   const config = { ...relayerConfig({ RATE_LIMIT_PER_MIN: '0' }, { hub: HUB, WHYPE, USDC, vault: VAULT, ticketSwapAdapter: ADAPTER }, CHAIN_ID), ...cfg }
-  return createRelayer({ pub: c.pub, wallet: c.wallet, account, config, fetch: (async () => new Response('{}', { status: 404 })) as any })
+  return createRelayer({ pub: c.pub, account, config, fetch: (async () => new Response('{}', { status: 404 })) as any })
 }
 
 async function ticket(deadlineIn: bigint, nullifiers: Hex[]) {

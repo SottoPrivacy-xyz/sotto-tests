@@ -1,5 +1,5 @@
 // Hyperliquid signing must match the official hyperliquid-python-sdk byte for byte.
-// Vectors in fixtures-hyperliquid.json were produced by that client (see the header of docs/PERPS.md to regenerate).
+// Vectors in fixtures-hyperliquid.json were produced by that SDK.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

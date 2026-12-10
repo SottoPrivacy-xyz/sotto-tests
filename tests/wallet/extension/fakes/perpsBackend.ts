@@ -35,6 +35,8 @@ export class FakeHyperliquid {
   accounts = new Map<string, Acct>()
   sent: any[] = []
   oid = 1000
+  /** the time of ledger entries (tests that move the clock) */
+  now = () => Date.now()
   requireBuilder: { b: string; f: number } | null = null
   /** a sendAsset to Relay's HyperCore depository (a return / gas drop) */
   onRelayDeposit?: (user: Address, nonce: number, amount: string) => void
@@ -72,7 +74,7 @@ export class FakeHyperliquid {
   credit(a: string, usdc: number, from: string = '0x00000000000000000000000000000000005017e5') {
     const x = this.acct(a)
     x.perp[''].usdc += usdc
-    x.ledger.push({ time: Date.now(), hash: toHex(x.ledger.length, { size: 32 }), delta: { type: 'send', usdc: String(usdc), user: lc(from), destination: lc(a), token: 'USDC', amount: String(usdc) } })
+    x.ledger.push({ time: this.now(), hash: toHex(x.ledger.length, { size: 32 }), delta: { type: 'send', usdc: String(usdc), user: lc(from), destination: lc(a), token: 'USDC', amount: String(usdc) } })
   }
   setMid(coin: string, px: number) {
     this.mids[this.dexOf(coin)][coin] = String(px)
@@ -97,6 +99,18 @@ export class FakeHyperliquid {
         cumFunding: { allTime: '0', sinceOpen: '0', sinceChange: '0' },
       },
     }
+  }
+
+  /** what resting spot orders hold: the base token of sells, USDC of buys (as on Hyperliquid) */
+  spotHold(x: Acct, coin: string): number {
+    let hold = 0
+    for (const o of x.orders) {
+      const as = [...this.assets.values()].find((a) => a.coin === o.coin)
+      if (as?.kind !== 'spot' || o.isTrigger) continue
+      if (o.side === 'A' && as.base === coin) hold += Number(o.sz)
+      if (o.side === 'B' && coin === 'USDC') hold += Number(o.sz) * Number(o.limitPx)
+    }
+    return hold
   }
 
   /** a lying hl-proxy: rewrites any info answer (security tests) */
@@ -127,7 +141,10 @@ export class FakeHyperliquid {
         const value = d.usdc + upnl
         return { assetPositions: ps, marginSummary: { accountValue: String(value), totalMarginUsed: String(margin), totalNtlPos: String(ntl), totalRawUsd: String(d.usdc) }, withdrawable: String(Math.max(0, value - margin)), crossMaintenanceMarginUsed: String(margin / 2), time: Date.now() }
       }
-      case 'spotClearinghouseState': return { balances: [...this.acct(b.user).spot].map(([coin, total]) => ({ coin, token: coin === 'USDC' ? 0 : 150, total: String(total), hold: '0', entryNtl: '0' })) }
+      case 'spotClearinghouseState': {
+        const x = this.acct(b.user)
+        return { balances: [...x.spot].map(([coin, total]) => ({ coin, token: coin === 'USDC' ? 0 : 150, total: String(total), hold: String(this.spotHold(x, coin)), entryNtl: '0' })) }
+      }
       case 'frontendOpenOrders': return this.acct(b.user).orders.filter((o) => this.dexOf(o.coin) === (b.dex ?? '')).map((o) => ({ ...o, origSz: o.sz, orderType: o.isTrigger ? 'Stop Market' : 'Limit', tif: o.isTrigger ? null : 'Gtc', triggerCondition: o.isTrigger ? 'Price above' : 'N/A', isPositionTpsl: false }))
       case 'userFills': case 'userFillsByTime': return [...this.acct(b.user).fills].reverse()
       case 'userNonFundingLedgerUpdates': return this.acct(b.user).ledger.filter((e) => e.time >= (b.startTime ?? 0))
@@ -174,6 +191,8 @@ export class FakeHyperliquid {
         if (from) from.usdc -= v
         else x.spot.set('USDC', (x.spot.get('USDC') ?? 0) - v)
         if (lc(a.destination) === lc(HYPERCORE.relayDepository)) {
+          // as Hyperliquid reports it (read live 2026-12-08)
+          x.ledger.push({ time: this.now(), hash: toHex(x.ledger.length, { size: 32 }), delta: { type: 'send', user: lc(user), destination: lc(a.destination), sourceDex: a.sourceDex, destinationDex: a.destinationDex, token: 'USDC', amount: a.amount, usdcValue: a.amount, fee: '0.0', nativeTokenFee: '0.0', nonce: Number(a.nonce), feeToken: '' } })
           this.onRelayDeposit?.(user, Number(a.nonce), a.amount)
           return ok()
         }
@@ -215,6 +234,7 @@ export class FakeHyperliquid {
       const base = as.base!
       const usdc = x.spot.get('USDC') ?? 0
       if (o.b && usdc < notional + builderFee) return { error: 'Insufficient spot balance' }
+      if (!o.b && (x.spot.get(base) ?? 0) - this.spotHold(x, base) < sz - 1e-12) return { error: 'Insufficient spot balance' }
       x.spot.set(base, (x.spot.get(base) ?? 0) + (o.b ? sz : -sz))
       if (Math.abs(x.spot.get(base)!) < 1e-12) x.spot.delete(base)
       x.spot.set('USDC', usdc + (o.b ? -notional : notional) - builderFee)

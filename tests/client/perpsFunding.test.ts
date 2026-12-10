@@ -375,7 +375,7 @@ test('relay order policy: refunds give back (almost) the input, deadlines in the
 const w = privateKeyToAccount('0x0123456789012345678901234567890123456789012345678901234567890123')
 const norm = (s: { r: string; s: string; v: number }) => ({ r: BigInt(s.r), s: BigInt(s.s), v: s.v })
 
-test('HyperCore user-signed actions match the official client library vectors (usdSend, usdClassTransfer)', async () => {
+test('HyperCore user-signed actions match the official SDK vectors (usdSend, usdClassTransfer)', async () => {
   const types: Record<string, [readonly { name: string; type: string }[], string]> = {
     usdSend: [USD_SEND_TYPES, 'HyperliquidTransaction:UsdSend'],
     usdClassTransfer: [USD_CLASS_TRANSFER_TYPES, 'HyperliquidTransaction:UsdClassTransfer'],

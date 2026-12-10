@@ -1,5 +1,5 @@
 /**
- * Final mainnet run 2026-12-02: a quick "sell all" kept on the device (ready quick swaps survive a restart)
+ * Final mainnet run 2026-12-02: a quick "sell all" kept on the device (6d16a07: ready quick swaps survive a restart)
  * was taken back after a restart although a buy of the same token had landed since: the position check compared the
  * kept proof's position with the wallet's LOCAL notes, and the leaves synced since the restart were not decrypted yet
  * (sync() downloads, the scan runs on the next notes() call). The click sold only the old position (on chain: a "sell

@@ -1,9 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { TOKEN_PROBE_CODE } from '../src'
 
-const artifact = new URL('../../contracts/out/TokenProbe.sol/TokenProbe.json', import.meta.url)
+// compiled sotto-contracts (forge build) when SOTTO_CONTRACTS_DIR points at a checkout; skipped otherwise
+const artifact = resolve(process.env.SOTTO_CONTRACTS_DIR ?? '/nonexistent', 'out/TokenProbe.sol/TokenProbe.json')
 
 test('embedded TokenProbe bytecode matches the compiled contract', { skip: !existsSync(artifact) && 'contracts not built' }, () => {
   const a = JSON.parse(readFileSync(artifact, 'utf8'))

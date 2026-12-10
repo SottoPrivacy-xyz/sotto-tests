@@ -1,7 +1,7 @@
 /** Sotto Connect client (src/sottoConnect.ts): EIP-6963 discovery by rdns and the typed request wrapper. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findSottoProvider, SottoConnectClient, SottoConnectError, SOTTO_ERRORS, SOTTO_RDNS, type EventHost } from '../src/index'
+import { findSottoProvider, isSottoUnsupported, sottoSupports, SottoConnectClient, SottoConnectError, SOTTO_ERRORS, SOTTO_HYPEREVM_MIN_USDC, SOTTO_RDNS, type EventHost } from '../src/index'
 
 function host(announce: { rdns: string; provider: any }[]): EventHost {
   const t = new EventTarget()
@@ -58,4 +58,31 @@ test('client: typed calls pass params as one object; errors keep the spec codes;
   off()
   p.fire('sotto_sessionChanged', null)
   assert.deepEqual(got, [null])
+})
+
+test('HyperEVM: typed quote / send / jobs; capabilities tell an older wallet ("update") from one that cannot ("no")', async () => {
+  const p = fakeProvider((m, params) => {
+    if (m === 'sotto_hyperEvmQuote') return { quoteId: 'q1', amount: params.amount, feeVisible: false }
+    if (m === 'sotto_hyperEvmSend') return { jobId: 'j1', stage: 'sent', recipient: '0x3333333333333333333333333333333333333333', amount: '5000000' }
+    if (m === 'sotto_hyperEvmJobs') return []
+    return null
+  })
+  const c = new SottoConnectClient(p)
+  const q = await c.hyperEvmQuote({ amount: SOTTO_HYPEREVM_MIN_USDC, to: '0x3333333333333333333333333333333333333333' })
+  assert.equal(q.quoteId, 'q1')
+  assert.deepEqual(p.calls[0], { method: 'sotto_hyperEvmQuote', params: { amount: '5000000', to: '0x3333333333333333333333333333333333333333' } })
+  await c.hyperEvmSend({ quoteId: 'q1', allowVisibleFee: true })
+  assert.deepEqual(p.calls[1], { method: 'sotto_hyperEvmSend', params: { quoteId: 'q1', allowVisibleFee: true } })
+  assert.deepEqual(await c.hyperEvmJobs(), [])
+  assert.deepEqual(p.calls[2], { method: 'sotto_hyperEvmJobs' })
+
+  // extension 1.0.9: no capabilities in its state, no such method
+  const old = new SottoConnectClient(fakeProvider(() => { throw Object.assign(new Error('Method sotto_hyperEvmQuote is not supported'), { code: 4200 }) }))
+  const err = await old.hyperEvmQuote({ amount: '5000000', to: '0x3333333333333333333333333333333333333333' }).catch((e) => e)
+  assert.equal(isSottoUnsupported(err), true)
+  assert.equal(isSottoUnsupported(new SottoConnectError(4001, 'no')), false)
+  assert.equal(sottoSupports('hyperevm', { capabilities: undefined }), 'update')
+  assert.equal(sottoSupports('hlSpot', null, ['swap', 'perps']), 'update', '1.0.9 connect result: no hlSpot')
+  assert.equal(sottoSupports('hyperevm', { capabilities: ['swap', 'hlSpot'] }), 'no', 'a current wallet without the service')
+  assert.equal(sottoSupports('hlSpot', { capabilities: ['swap', 'perps', 'hlSpot', 'hyperevm'] }), 'yes')
 })

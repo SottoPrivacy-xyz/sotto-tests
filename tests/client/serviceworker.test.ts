@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 
 // The extension's background (MV3 service worker) has no DOM: the client library parts it uses must import and run without
 // window / document / localStorage / sessionStorage / XMLHttpRequest / EventSource (touching one throws there).
-test('Node.js runs in a service-worker-like environment (no DOM globals)', { timeout: 120_000 }, async () => {
+test('client runs in a service-worker-like environment (no DOM globals)', { timeout: 120_000 }, async () => {
   const script = fileURLToPath(new URL('./worker/sw-env.ts', import.meta.url))
   const out: string = await new Promise((ok, fail) =>
     execFile(process.execPath, ['--import', 'tsx', script], { timeout: 110_000 }, (e, stdout, stderr) => (e ? fail(new Error(stderr || e.message)) : ok(stdout))),
@@ -24,7 +24,7 @@ test('Node.js runs in a service-worker-like environment (no DOM globals)', { tim
 
 // files the extension background imports (the prover stays out: proving runs in an extension page / offscreen doc)
 const BACKGROUND = ['clients', 'vaultWallet', 'wallet', 'scanner', 'history', 'privacy', 'scheduler', 'mnemonic', 'keys', 'encryption', 'abi', 'utils']
-test('background client library files reference no DOM-only globals', () => {
+test('background client files reference no DOM-only globals', () => {
   for (const f of BACKGROUND) {
     // code only: comments may mention these names
     const src = readFileSync(new URL('../src/' + f + '.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')

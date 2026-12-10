@@ -20,8 +20,10 @@ const ALIAS = aliasIdOf(a(0xa11a5))
 const NOW = 1_800_000_000
 
 test('domain strings come from one constant and match ProductNames.sol / BridgeConstants.sol', () => {
-  const names = readFileSync(join(here, '../../contracts/src/ProductNames.sol'), 'utf8')
-  const bridge = readFileSync(join(here, '../../contracts/src/bridge/BridgeConstants.sol'), 'utf8')
+  // a sotto-contracts checkout when SOTTO_CONTRACTS_DIR is set, else the copies in test/fixtures/contracts
+  const dir = process.env.SOTTO_CONTRACTS_DIR ? join(process.env.SOTTO_CONTRACTS_DIR, 'contracts') : join(here, 'fixtures/contracts')
+  const names = readFileSync(join(dir, 'ProductNames.sol'), 'utf8')
+  const bridge = readFileSync(join(dir, 'bridge/BridgeConstants.sol'), 'utf8')
   const get = (sol: string, name: string) => sol.match(new RegExp(`${name} = "([^"]*)"`))?.[1]
   assert.equal(get(names, 'BRIDGE_EIP712_NAME'), BRIDGE_DOMAIN.eip712Name)
   assert.equal(get(bridge, 'EIP712_VERSION'), BRIDGE_DOMAIN.eip712Version)

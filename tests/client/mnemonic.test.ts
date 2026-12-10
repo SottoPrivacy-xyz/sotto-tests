@@ -17,6 +17,20 @@ test('Sotto keys are deterministic, independent of the EVM key, and change with 
   assert.notEqual(encodeAddress(accountsFromMnemonic(TEST, { passphrase: 'x' }).keys.address), encodeAddress(a.address))
 })
 
+test('each account index is its own private identity; account 0 keeps the first release derivation', () => {
+  const a0 = encodeAddress(accountsFromMnemonic(TEST).keys.address)
+  // pinned: existing private balances live at this note key / x25519 key (the first 134 characters, unchanged since the
+  // first release); the last 64 are the SHA3-256 of the seed's ML-KEM key. It must never change.
+  assert.equal(a0, 'sotto117e84a24004bcb017c3ebd9198eb89a0ddff5a0cf312e2030dac8ed3bea80e570cb9475c7881ccbe42f82eb17252f2dca190be597e14e9638792e8cd35b2096b375993f4107791a5b945c46d55acca977125e912a211b867bd7c732156f4b60a')
+  assert.equal(encodeAddress(accountsFromMnemonic(TEST, { accountIndex: 0 }).keys.address), a0)
+  const a1 = encodeAddress(accountsFromMnemonic(TEST, { accountIndex: 1 }).keys.address)
+  const a2 = encodeAddress(accountsFromMnemonic(TEST, { accountIndex: 2 }).keys.address)
+  assert.notEqual(a1, a0, 'a second account must not share the first private address')
+  assert.notEqual(a2, a1)
+  assert.equal(encodeAddress(accountsFromMnemonic(TEST, { accountIndex: 1 }).keys.address), a1, 'deterministic')
+  assert.throws(() => accountsFromMnemonic(TEST, { accountIndex: -1 }))
+})
+
 test('generate / validate', () => {
   const m = generateMnemonic()
   assert.equal(m.split(' ').length, 12)
